@@ -84,6 +84,44 @@ export interface JobLogProvider {
   listJobs?(ownerId?: string): ReadonlyArray<Omit<JobLogSnapshot, 'content'>>
 }
 
+export interface KnowledgeSearchHit {
+  id: string
+  level: 'project' | 'user' | 'global'
+  title: string
+  snippet: string
+  entryType?: string
+  score?: number
+  read: string
+}
+
+export interface KnowledgeEntryPage {
+  id: string
+  level: 'project' | 'user' | 'global'
+  title: string
+  summary?: string
+  tags?: readonly string[]
+  filepath?: string
+  read: string
+  text: string
+  offset: number
+  limit: number
+  totalChars: number
+  truncated: boolean
+  nextOffset: number | null
+}
+
+export interface KnowledgeProvider {
+  search(
+    query: string,
+    opts?: { level?: string; limit?: number; workspaceDir?: string; ftsOnly?: boolean },
+  ): Promise<readonly KnowledgeSearchHit[]> | readonly KnowledgeSearchHit[]
+  readEntry(
+    level: string,
+    id: string,
+    opts?: { offset?: number; limit?: number; workspaceDir?: string },
+  ): Promise<KnowledgeEntryPage | undefined> | KnowledgeEntryPage | undefined
+}
+
 export interface DomainEvents {
   'trigger.received': { triggerId: string; threads: string[] }
   'eval.started': { evalId: string; threadKey: string; triggerIds: string[]; strength: Strength }

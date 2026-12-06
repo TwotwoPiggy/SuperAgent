@@ -217,6 +217,23 @@ export async function startDaemonHttpServer(
         })
         return
       }
+      if (method === 'GET' && path === '/api/yongle/drafts') {
+        const ws = url.searchParams.get('workspace') ?? undefined
+        const drafts = runtime.yongle.listDrafts(ws || runtime.workspaceDir)
+        sendJson(res, 200, { ok: true, drafts })
+        return
+      }
+      if (method === 'POST' && path === '/api/yongle/drafts/confirm') {
+        const body = await readJsonBody(req) as { draftId?: string; draftPath?: string; targetLevel?: 'project' | 'user' | 'global'; workspace?: string }
+        const target = body.targetLevel === 'user' || body.targetLevel === 'global' ? body.targetLevel : 'project'
+        const result = runtime.yongle.confirmDraft(
+          body.draftPath || body.draftId || '',
+          target,
+          body.workspace || runtime.workspaceDir,
+        )
+        sendJson(res, result.ok ? 200 : 400, result)
+        return
+      }
       if (method === 'GET' && path === '/api/customizations') {
         const ws = url.searchParams.get('workspace') ?? undefined
         sendJson(res, 200, runtime.inspectCustomizations(ws))

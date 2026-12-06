@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildWorkerBridgeGuidance, detectEcosystemBridges } from '../src/infra/bridges.js'
+import { buildWorkerBridgeGuidance, detectEcosystemBridges, enrichWorkspacesWithZhifangsi } from '../src/infra/bridges.js'
 
 describe('detectEcosystemBridges (zhifangsi multi-storage & multi-harness detection)', () => {
   let root: string
@@ -54,5 +54,36 @@ describe('detectEcosystemBridges (zhifangsi multi-storage & multi-harness detect
     const projRes = detectEcosystemBridges(ws, undefined, emptyHome)
     expect(projRes.zhifangsi.detected).toBe(true)
     expect(projRes.zhifangsi.storageMode).toBe('local')
+  })
+
+  it('enriches registered workspaces with L1 zhifangsi repo cards and skips cleanly when disabled or absent', () => {
+    const vaultDir = join(home, '.zhifangsi', 'vault')
+    mkdirSync(vaultDir, { recursive: true })
+    writeFileSync(join(vaultDir, 'registry.json'), JSON.stringify({
+      version: 1,
+      repos: [{
+        slug: 'billing-core',
+        name: 'billing-core',
+        repoPath: ws,
+        wikiDir: join(vaultDir, 'repos', 'billing-core', 'wiki'),
+        storageMode: 'centralized',
+        summary: '计费与清结算核心服务',
+        modules: ['ledger', 'invoice'],
+        workflows: ['settle-flow'],
+        keywords: ['billing', 'payment'],
+      }],
+    }), 'utf8')
+
+    const enriched = enrichWorkspacesWithZhifangsi([{ id: 'ws1', path: ws }], undefined, home)
+    expect(enriched[0].zhifangsi?.slug).toBe('billing-core')
+    expect(enriched[0].zhifangsi?.modules).toEqual(['ledger', 'invoice'])
+    expect(enriched[0].zhifangsi?.summary).toContain('计费')
+
+    const disabled = enrichWorkspacesWithZhifangsi(
+      [{ id: 'ws1', path: ws }],
+      { bridges: { zhifangsi: false, yongle: true, sansheng: true } },
+      home,
+    )
+    expect(disabled[0].zhifangsi).toBeUndefined()
   })
 })

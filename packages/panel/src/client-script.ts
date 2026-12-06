@@ -112,7 +112,7 @@ export function buildPanelClientScript(apiBase = ''): string {
 
   async function loadAll() {
     const custQuery = state.selectedCustomizationsWs ? '?workspace=' + encodeURIComponent(state.selectedCustomizationsWs) : '';
-    const [st, ov, tk, th, tr, dc, set, pr, src, wd, ev, byom, jobs, outbox, cust] = await Promise.all([
+    const [st, ov, tk, th, tr, dc, set, pr, src, wd, ev, byom, jobs, outbox, cust, yDrafts] = await Promise.all([
       api('GET', '/api/state'),
       api('GET', '/api/overview'),
       api('GET', '/api/tickets'),
@@ -128,10 +128,12 @@ export function buildPanelClientScript(apiBase = ''): string {
       api('GET', '/api/jobs'),
       api('GET', '/api/outbox'),
       api('GET', '/api/customizations' + custQuery).catch(() => ({})),
+      api('GET', '/api/yongle/drafts' + custQuery).catch(() => ({ drafts: [] })),
     ]);
     state.data = {
       state: st, overview: ov, tickets: tk, threads: th, triggers: tr, decisions: dc,
       settings: set, prompts: pr, sources: src, watchdog: wd, evals: ev, byom, jobs, outbox, customizations: cust,
+      yongleDrafts: yDrafts?.drafts || [],
     };
     if (state.selectedTicketId) {
       try {
@@ -385,6 +387,19 @@ export function buildPanelClientScript(apiBase = ''): string {
       '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="br-yongle" type="checkbox"' + (b.yongle ? ' checked' : '') + '> 永乐大典 (yongle-dadian)</label>' +
       '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="br-sansheng" type="checkbox"' + (b.sansheng ? ' checked' : '') + '> 三省六部 (sansheng-liubu)</label>' +
       '<div style="margin-top:12px"><button class="btn primary" id="save-bridges">' + esc(t().save) + '</button></div>' +
+      '<div style="margin-top:12px"><h4>永乐大典待确认草稿 (' + (state.data.yongleDrafts || []).length + ')</h4>' +
+      ((state.data.yongleDrafts || []).length
+        ? (state.data.yongleDrafts || []).slice(0, 8).map(d =>
+            '<div style="padding:8px;margin:6px 0;border:1px solid #2b3240;border-radius:6px">' +
+            '<div><b>' + esc(d.title) + '</b> <span class="badge">' + esc(d.level) + '</span>' + (d.sourceTicketId ? ' <code>' + esc(d.sourceTicketId.slice(0, 10)) + '</code>' : '') + '</div>' +
+            '<div class="muted" style="font-size:12px;margin:4px 0">' + esc(d.summary || '(no summary)') + '</div>' +
+            '<div class="row" style="justify-content:flex-start;gap:6px">' +
+            '<button class="btn" data-confirm-yongle-draft="' + esc(d.id) + '" data-target-level="project">确认入项目库 (project)</button>' +
+            '<button class="btn" data-confirm-yongle-draft="' + esc(d.id) + '" data-target-level="user">确认入个人库 (user)</button>' +
+            '</div></div>'
+          ).join('')
+        : '<div class="muted" style="font-size:12px">暂无待确认复盘草稿</div>') +
+      '</div>' +
       '<hr style="margin:16px 0;border:none;border-top:1px solid #2b3240">' +
       '<h3>Global & Project Customizations (rev ' + esc(rev.customizations ?? 0) + ')</h3>' +
       '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="cust-compat" type="checkbox"' + (c.ecosystemCompat !== false ? ' checked' : '') + '> Ecosystem Compat (AGENTS.md / CLAUDE.md / .agents / .mcp.json)</label>' +
@@ -690,6 +705,21 @@ export function buildPanelClientScript(apiBase = ''): string {
           toast('Saved bridge settings'); await loadAll();
         } catch (e) { toast(e.message); }
       };
+      document.querySelectorAll('[data-confirm-yongle-draft]').forEach(btn => {
+        btn.onclick = async () => {
+          try {
+            const draftId = btn.getAttribute('data-confirm-yongle-draft');
+            const targetLevel = btn.getAttribute('data-target-level') || 'project';
+            await api('POST', '/api/yongle/drafts/confirm', {
+              draftId,
+              targetLevel,
+              ...(state.selectedCustomizationsWs ? { workspace: state.selectedCustomizationsWs } : {}),
+            });
+            toast('已确认入库 (' + targetLevel + '): ' + draftId);
+            await loadAll();
+          } catch (e) { toast(e.message); }
+        };
+      });
       const saveCustBtn = document.getElementById('save-customizations');
       if (saveCustBtn) saveCustBtn.onclick = async () => {
         try {

@@ -83,7 +83,7 @@
 | 生态组件 | 是否必装 | 自动探测依据（满足其一即生效） | 启用后的作用 |
 | :--- | :---: | :--- | :--- |
 | **兵部职方司 (`zhifangsi`)** | 可选 | 项目根目录 `CODEBASE_MAP.md` 或 `~/.gemini/antigravity/skills/zhifangsi/SKILL.md` | 引导 Worker 跨模块改动前核对架构舆图与不变量守则 |
-| **永乐大典 (`yongle-dadian`)** | 可选 | `~/.gemini/antigravity/skills/yongle-search/SKILL.md` 或 `~/.gemini/config/plugins/yongle-plugin/skills/yongle-search/SKILL.md` | 引导 Worker 排错前召回历史经验、修复后沉淀复盘 |
+| **永乐大典 (`yongle-dadian`)** | 可选 | `YONGLE_HOME` / `<workspace>/.planning/yongle` / `~/.yongle_knowledge` / `yongle` MCP 配置 / 多宿主 Skills 目录 | 原生 `superagent_read("yongle/...")` 分页召回（含 BYOM 透传）、命令报错毫秒级纯 FTS 去重 `[yongle hint]`、曲折 `ready` 工单自动沉淀 `.draft.md` 与面板一键转正 |
 | **三省六部 (`sansheng-liubu`)** | 可选 | 项目 `.sansheng/TASK.md` 或 `~/.gemini/antigravity/skills/sansheng-liubu/SKILL.md` | 引导 Worker 在大型多任务工单中对齐研发门禁与看板 |
 
 #### 可选快速安装步骤（按需挑选，无需全装）

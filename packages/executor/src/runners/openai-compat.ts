@@ -87,7 +87,7 @@ const TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'superagent_read',
-      description: 'Read paginated Chain-of-Recall resources (ticket/<id>, ticket/<id>/jobs, job/<id>, trigger/<id>, thread/<key>) scoped to this ticket. Supports optional fields/ids projection.',
+      description: 'Read paginated Chain-of-Recall resources (ticket/<id>, ticket/<id>/jobs, job/<id>, trigger/<id>, thread/<key>, yongle/search:<query>, yongle/<level>/<id>) scoped to this ticket. Supports optional fields/ids projection.',
       parameters: {
         type: 'object',
         properties: {
@@ -256,11 +256,16 @@ function argsStateIsTerminal(rawArgs: string): boolean {
   }
 }
 
-function formatEventsForPrompt(events: LiveWorkerEvent[]): string {
+function formatEventsForPrompt(
+  events: LiveWorkerEvent[],
+  lookupHint?: (errorText: string) => string | undefined,
+): string {
   return events.map(evt => {
     if (evt.kind === 'job-completed') {
       const node = evt.nodeId ? ` on BYOM node ${evt.nodeId}` : ''
-      return `[Async Job Completed${node}] job_id=${evt.jobId} status=${evt.status} exitCode=${evt.exitCode ?? 'null'} command=${JSON.stringify(evt.command)}\nRecall full log: superagent_read("job/${evt.jobId}")\nOutput tail:\n${evt.outputTail || '(empty)'}`
+      const isFailed = evt.status === 'failed' || (typeof evt.exitCode === 'number' && evt.exitCode !== 0)
+      const hintLine = isFailed && lookupHint ? lookupHint(`${evt.command}\n${evt.outputTail}`) : undefined
+      return `[Async Job Completed${node}] job_id=${evt.jobId} status=${evt.status} exitCode=${evt.exitCode ?? 'null'} command=${JSON.stringify(evt.command)}\nRecall full log: superagent_read("job/${evt.jobId}")\nOutput tail:\n${evt.outputTail || '(empty)'}${hintLine ? `\n${hintLine}` : ''}`
     }
     return `[Live Ticket Input] id=${evt.inputId}\n${evt.summary}`
   }).join('\n\n---\n\n')
@@ -287,11 +292,16 @@ export class OpenAICompatRunner implements WorkerRunner {
     return { url: `${baseUrl.replace(/\/+$/, '')}/chat/completions`, apiKey, model }
   }
 
-  private injectEvents(ctx: WorkerRunContext, messages: ChatMessage[], events: LiveWorkerEvent[]): boolean {
+  private injectEvents(
+    ctx: WorkerRunContext,
+    messages: ChatMessage[],
+    events: LiveWorkerEvent[],
+    lookupHint?: (errorText: string) => string | undefined,
+  ): boolean {
     if (!events.length) return false
     const inputIds = events.flatMap(e => e.kind === 'ticket-input' ? [e.inputId] : [])
     if (inputIds.length) ctx.markInputsRead?.(inputIds)
-    const content = formatEventsForPrompt(events)
+    const content = formatEventsForPrompt(events, lookupHint)
     messages.push({ role: 'user', content })
     ctx.appendTranscript({
       role: 'system',
@@ -317,6 +327,19 @@ export class OpenAICompatRunner implements WorkerRunner {
     const ownsLocalHub = !ctx.mcpHub && !backend.mcpListTools && customizations.mcpServers.length > 0
     const mcpHub = ctx.mcpHub ?? (ownsLocalHub ? new ExternalMcpHub(customizations.mcpServers, ctx.directory) : undefined)
     const eagerBindings = new Map<string, { server: string; tool: string }>()
+    const seenErrorHints = new Set<string>()
+    const lookupDedupErrorHint = (errorText: string): string | undefined => {
+      // @biz BIZ-20261205-01 [RULE-04]: 纯本地 FTS 毫秒级单次去重提示，同一 Ticket 同条目绝不重复注入
+      if (!ctx.errorHintLookup || !errorText.trim()) return undefined
+      try {
+        const hit = ctx.errorHintLookup(errorText, ctx.ticket.id, ctx.ticket.execution?.workspaceDir ?? ctx.directory)
+        if (!hit || !hit.entryId || !hit.hint || seenErrorHints.has(hit.entryId)) return undefined
+        seenErrorHints.add(hit.entryId)
+        return hit.hint
+      } catch {
+        return undefined
+      }
+    }
 
     const systemPrompt = composePrompt('worker', promptCfg, ctx.settings, {
       SUPERAGENT_TICKET_ID: ctx.ticket.id,
@@ -383,7 +406,7 @@ export class OpenAICompatRunner implements WorkerRunner {
     try {
       for (let step = 0; step < this.maxTurns; step++) {
         ctx.signal.throwIfAborted()
-        this.injectEvents(ctx, messages, ctx.drainEvents?.() ?? [])
+        this.injectEvents(ctx, messages, ctx.drainEvents?.() ?? [], lookupDedupErrorHint)
 
         const llmTimeoutMs = this.llmRequestTimeoutMsOverride
           ?? Math.max(5_000, (ctx.settings.executor.llmRequestTimeoutSeconds ?? 120) * 1000)
@@ -433,7 +456,7 @@ export class OpenAICompatRunner implements WorkerRunner {
           for (const call of msg.tool_calls) {
             const out = await this.execTool(
               ctx, backend, call.function.name, call.function.arguments,
-              { customizations, mcpHub, eagerBindings },
+              { customizations, mcpHub, eagerBindings, lookupErrorHint: lookupDedupErrorHint },
             )
             if (out && typeof out === 'object' && (out as { status?: unknown }).status === 'awaiting_confirmation') {
               reported = true
@@ -470,7 +493,7 @@ export class OpenAICompatRunner implements WorkerRunner {
         if (terminalReport) break
         const arrivedNow = ctx.drainEvents?.() ?? []
         if (arrivedNow.length) {
-          this.injectEvents(ctx, messages, arrivedNow)
+          this.injectEvents(ctx, messages, arrivedNow, lookupDedupErrorHint)
           continue
         }
 
@@ -487,7 +510,7 @@ export class OpenAICompatRunner implements WorkerRunner {
             const sliceMs = Math.min(remainingWait, Math.max(10, this.backgroundPollSliceMs))
             const wokeEvents = await ctx.waitForEvents(sliceMs, ctx.signal)
             if (wokeEvents.length) {
-              this.injectEvents(ctx, messages, wokeEvents)
+              this.injectEvents(ctx, messages, wokeEvents, lookupDedupErrorHint)
               woke = true
               break
             }
@@ -496,7 +519,7 @@ export class OpenAICompatRunner implements WorkerRunner {
             if (!(await backend.hasRunningJobs(ctx.ticket.id))) {
               const lateEvents = ctx.drainEvents?.() ?? []
               if (lateEvents.length) {
-                this.injectEvents(ctx, messages, lateEvents)
+                this.injectEvents(ctx, messages, lateEvents, lookupDedupErrorHint)
                 woke = true
               }
               break
@@ -601,6 +624,7 @@ export class OpenAICompatRunner implements WorkerRunner {
       customizations: ResolvedWorkspaceCustomizations
       mcpHub?: ExternalMcpHub
       eagerBindings: Map<string, { server: string; tool: string }>
+      lookupErrorHint?: (errorText: string) => string | undefined
     },
   ): Promise<unknown> {
     try {
@@ -656,7 +680,18 @@ export class OpenAICompatRunner implements WorkerRunner {
           }
         }
         const timeoutMs = typeof args.timeoutMs === 'number' ? Math.min(Math.max(100, args.timeoutMs), 5000) : 5000
-        return await backend.runCommand(ctx.ticket.id, commandStr, timeoutMs, ctx.env)
+        const cmdRes = await backend.runCommand(ctx.ticket.id, commandStr, timeoutMs, ctx.env)
+        if (cmdRes.completed && typeof cmdRes.exitCode === 'number' && cmdRes.exitCode !== 0) {
+          const hint = ext.lookupErrorHint?.(`${commandStr}\n${cmdRes.stderr || cmdRes.stdout || ''}`)
+          if (hint) {
+            return {
+              ...cmdRes,
+              stderr: `${cmdRes.stderr || ''}${cmdRes.stderr ? '\n' : ''}${hint}`,
+              yongleHint: hint,
+            }
+          }
+        }
+        return cmdRes
       }
       if (name === 'job_output') {
         const offset = typeof args.offset === 'number' ? args.offset : undefined
@@ -678,6 +713,7 @@ export class OpenAICompatRunner implements WorkerRunner {
             store: ctx.store,
             prompts: ctx.prompts,
             jobs: ctx.jobs,
+            knowledge: ctx.knowledge,
             customizations: () => ext.customizations,
           },
           resource,

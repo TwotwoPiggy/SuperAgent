@@ -1,9 +1,13 @@
 /** Local Git / Filesystem Watch & Cron Sources: deterministic Fast Path filtering + speculative proactive triggers. */
+import { execFile } from 'node:child_process'
 import { watch, existsSync, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { z } from 'zod'
-import { AdmissionRowSchema, AllowedSchema, key, type Trigger } from '@superagent/core'
+import { AdmissionRowSchema, AllowedSchema, detectEcosystemBridges, key, type Trigger } from '@superagent/core'
 import type { SourceContext, SourceKind } from './contract.js'
+
+const execFileAsync = promisify(execFile)
 
 export const LOCAL_GIT_SOURCE = 'local-git'
 export const CRON_SOURCE = 'cron'
@@ -17,7 +21,71 @@ export const LocalGitConfigSchema = z.object({
   debounceMs: z.number().int().min(200).max(60_000).default(1500),
   watchFiles: z.boolean().default(true),
   pollGitSeconds: z.number().int().min(10).max(3600).default(30),
+  zhifangsiDiffCheck: z.boolean().default(true),
+  zhifangsiOnlyOnDrift: z.boolean().default(false),
 }).strict()
+
+export interface ZhifangsiDiffSignal {
+  readonly hasDrift: boolean
+  readonly needsAttention: boolean
+  readonly dirtyModules: string[]
+  readonly driftSummary: string[]
+  readonly blockingCount: number
+  readonly cycleCount: number
+}
+
+export type ZhifangsiDiffProber = (workspace: string, baseSha: string) => Promise<ZhifangsiDiffSignal | undefined>
+
+export async function probeZhifangsiDiffDrift(
+  workspace: string,
+  baseSha: string,
+  opts?: { homeDir?: string; timeoutMs?: number },
+): Promise<ZhifangsiDiffSignal | undefined> {
+  const status = detectEcosystemBridges(workspace, undefined, opts?.homeDir)
+  const onboarded = Boolean(status.zhifangsi.wikiDir || status.zhifangsi.codebaseMapPath || status.zhifangsi.storageMode)
+  if (!onboarded) return undefined
+
+  const cmd = process.platform === 'win32' ? 'zhifangsi.cmd' : 'zhifangsi'
+  let stdout = ''
+  try {
+    const res = await execFileAsync(cmd, ['diff-check', baseSha, workspace, '--json'], {
+      cwd: workspace,
+      timeout: opts?.timeoutMs ?? 6000,
+      maxBuffer: 2 * 1024 * 1024,
+      windowsHide: true,
+      shell: process.platform === 'win32',
+    })
+    stdout = String(res.stdout ?? '')
+  } catch (err) {
+    const e = err as { code?: string | number; stdout?: string; killed?: boolean }
+    if (e.code === 'ENOENT' || e.killed || !e.stdout) return undefined
+    stdout = String(e.stdout)
+  }
+
+  try {
+    const parsed = JSON.parse(stdout.trim()) as {
+      hasDrift?: boolean
+      needsAttention?: boolean
+      dirtyModules?: string[]
+      driftItems?: Array<{ module?: string; undocumentedExports?: string[] }>
+      blockingViolations?: unknown[]
+      touchedCycles?: unknown[]
+    }
+    const driftSummary = (parsed.driftItems ?? [])
+      .filter(d => d.module && Array.isArray(d.undocumentedExports) && d.undocumentedExports.length > 0)
+      .map(d => `${d.module}: +${d.undocumentedExports!.join(', ')}`)
+    return {
+      hasDrift: Boolean(parsed.hasDrift),
+      needsAttention: Boolean(parsed.needsAttention),
+      dirtyModules: Array.isArray(parsed.dirtyModules) ? parsed.dirtyModules : [],
+      driftSummary,
+      blockingCount: Array.isArray(parsed.blockingViolations) ? parsed.blockingViolations.length : 0,
+      cycleCount: Array.isArray(parsed.touchedCycles) ? parsed.touchedCycles.length : 0,
+    }
+  } catch {
+    return undefined
+  }
+}
 
 export type LocalGitConfig = z.infer<typeof LocalGitConfigSchema>
 
@@ -34,7 +102,8 @@ export function isIgnoredLocalPath(relPath: string, excludeDirs: readonly string
   return segments.some(seg => excludeDirs.includes(seg))
 }
 
-export function createLocalGitSource(): SourceKind<LocalGitConfig> {
+export function createLocalGitSource(options?: { probeDiffDrift?: ZhifangsiDiffProber }): SourceKind<LocalGitConfig> {
+  const probeDiffDrift = options?.probeDiffDrift ?? probeZhifangsiDiffDrift
   const watchers: FSWatcher[] = []
   let pollTimer: ReturnType<typeof setInterval> | undefined
   const pendingChanges = new Map<string, { files: Set<string>; timer?: ReturnType<typeof setTimeout> }>()
@@ -66,7 +135,7 @@ export function createLocalGitSource(): SourceKind<LocalGitConfig> {
     await ctx.receive(trigger)
   }
 
-  const pollGit = async (ctx: SourceContext, workspace: string) => {
+  const pollGit = async (ctx: SourceContext, workspace: string, cfg?: LocalGitConfig) => {
     if (!existsSync(workspace) || !existsSync(join(workspace, '.git'))) return
     try {
       const head = (await ctx.commands.run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], workspace)).trim()
@@ -76,17 +145,51 @@ export function createLocalGitSource(): SourceKind<LocalGitConfig> {
       if (!prev || prev.sha !== sha || prev.head !== head) {
         ctx.state.set(prevKey, { head, sha })
         if (prev) {
-          const trigger: Trigger = {
-            id: key('local-git', workspace, head, sha),
-            source: LOCAL_GIT_SOURCE,
-            threads: [{ source: LOCAL_GIT_SOURCE, id: `git:${workspace}` }],
-            actor: { source: LOCAL_GIT_SOURCE, id: '' },
-            human: false,
-            at: new Date().toISOString(),
-            text: `Git HEAD updated in ${workspace}: branch ${head} moved to ${sha.slice(0, 8)}`,
-            meta: { workspace, kind: 'git-head', head, sha },
+          const drift = cfg?.zhifangsiDiffCheck !== false
+            ? await probeDiffDrift(workspace, prev.sha)
+            : undefined
+
+          if (drift?.needsAttention) {
+            const detailParts: string[] = []
+            if (drift.driftSummary.length) detailParts.push(`Wiki Drift (${drift.driftSummary.join('; ')})`)
+            if (drift.blockingCount > 0) detailParts.push(`${drift.blockingCount} error invariant violation(s)`)
+            if (drift.cycleCount > 0) detailParts.push(`${drift.cycleCount} circular dependency(ies)`)
+            const trigger: Trigger = {
+              id: key('local-arch-drift', workspace, head, sha),
+              source: LOCAL_GIT_SOURCE,
+              threads: [{ source: LOCAL_GIT_SOURCE, id: `arch-drift:${workspace}` }],
+              actor: { source: LOCAL_GIT_SOURCE, id: '' },
+              human: false,
+              at: new Date().toISOString(),
+              text: `[zhifangsi] Architecture drift detected in ${workspace} (${head}@${sha.slice(0, 8)}): ${detailParts.join(' | ')}. Dirty modules: ${drift.dirtyModules.join(', ') || 'none'}. Speculatively update affected wiki/modules/*.md or report dropped if trivial.`,
+              meta: {
+                workspace,
+                kind: 'architecture-drift',
+                head,
+                sha,
+                prevSha: prev.sha,
+                dirtyModules: drift.dirtyModules,
+                hasDrift: drift.hasDrift,
+                blockingCount: drift.blockingCount,
+                cycleCount: drift.cycleCount,
+              },
+            }
+            await ctx.receive(trigger)
+          } else if (drift && !drift.needsAttention && cfg?.zhifangsiOnlyOnDrift) {
+            // 0-Token Fast Path: no contract drift or invariant regression, stay silent
+          } else {
+            const trigger: Trigger = {
+              id: key('local-git', workspace, head, sha),
+              source: LOCAL_GIT_SOURCE,
+              threads: [{ source: LOCAL_GIT_SOURCE, id: `git:${workspace}` }],
+              actor: { source: LOCAL_GIT_SOURCE, id: '' },
+              human: false,
+              at: new Date().toISOString(),
+              text: `Git HEAD updated in ${workspace}: branch ${head} moved to ${sha.slice(0, 8)}`,
+              meta: { workspace, kind: 'git-head', head, sha },
+            }
+            await ctx.receive(trigger)
           }
-          await ctx.receive(trigger)
         }
       }
       ctx.report('local-git', { state: 'ready', detail: `Watching ${workspace} (${head})`, at: new Date().toISOString() })
@@ -142,7 +245,7 @@ export function createLocalGitSource(): SourceKind<LocalGitConfig> {
         }
         for (const ws of targets) {
           if (!existsSync(ws)) continue
-          void track(pollGit(ctx, ws))
+          void track(pollGit(ctx, ws, cfg))
           if (cfg.watchFiles) {
             try {
               const watcher = watch(ws, { recursive: true }, (_event, filename) => {
@@ -158,7 +261,7 @@ export function createLocalGitSource(): SourceKind<LocalGitConfig> {
           }
         }
         pollTimer = setInterval(() => {
-          for (const ws of targets) void track(pollGit(ctx, ws))
+          for (const ws of targets) void track(pollGit(ctx, ws, cfg))
         }, (cfg.pollGitSeconds ?? 30) * 1000)
         pollTimer.unref?.()
       },
@@ -175,7 +278,7 @@ export function createLocalGitSource(): SourceKind<LocalGitConfig> {
         const targets = cfg?.workspaces.length
           ? cfg.workspaces
           : (ctx.workspaces?.().map(w => w.path) ?? [])
-        for (const ws of targets) await track(pollGit(ctx, ws))
+        for (const ws of targets) await track(pollGit(ctx, ws, cfg ?? undefined))
       },
     },
   }

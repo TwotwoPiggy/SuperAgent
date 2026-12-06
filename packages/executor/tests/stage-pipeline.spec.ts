@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { execSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -426,4 +427,159 @@ describe('Phase 2: Multi-Stage Bypass Coordinator, Rework Loop, Missing-Gate Ret
       rmDirSafe(dir)
     }
   })
+
+  it('injects <=300-token @biz guardrails in implement and blocks unauthorized @biz anchor deletion at 0-Token before review', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sa-menxia-gate-'))
+    const wsDir = join(dir, 'repo')
+    mkdirSync(join(wsDir, 'src'), { recursive: true })
+    mkdirSync(join(wsDir, '.sansheng', 'context'), { recursive: true })
+    writeFileSync(
+      join(wsDir, '.sansheng', 'context', 'index.json'),
+      JSON.stringify({
+        byBiz: {
+          'BIZ-20261205-01': { id: 'BIZ-20261205-01', title: '核心风控红线', status: 'active', rules: ['RULE-01'] },
+        },
+        anchors: [
+          { bizId: 'BIZ-20261205-01', file: 'src/order.ts', line: 1, reason: '严禁跳过幂等校验' },
+        ],
+      }),
+      'utf8',
+    )
+    writeFileSync(
+      join(wsDir, 'src', 'order.ts'),
+      '// @biz BIZ-20261205-01 [RULE-01]: 严禁跳过幂等校验\nexport const ORDER_CHECK = 1\n',
+      'utf8',
+    )
+    execSync('git init && git config user.email test@example.com && git config user.name Test && git add -A && git commit -m init', { cwd: wsDir, stdio: 'ignore' })
+
+    let callCount = 0
+    const seenUserPrompts: string[] = []
+    const mockLlmFetch: typeof fetch = async (_url, init) => {
+      callCount++
+      const body = JSON.parse(String(init?.body ?? '{}')) as { messages?: Array<{ role: string; content?: string }> }
+      const userPrompt = body.messages?.find(m => m.role === 'user')?.content ?? ''
+      seenUserPrompts.push(userPrompt)
+
+      // Turn 1: Worker deletes @biz anchor illegally
+      if (callCount === 1) {
+        return new Response(JSON.stringify({
+          choices: [{
+            message: {
+              content: 'Removing old comment and updating constant.',
+              tool_calls: [{
+                id: 'w1',
+                type: 'function',
+                function: {
+                  name: 'write_file',
+                  arguments: JSON.stringify({ path: 'src/order.ts', content: 'export const ORDER_CHECK = 2\n' }),
+                },
+              }],
+            },
+          }],
+        }), { status: 200 })
+      }
+      // Turn 2: Worker submits pass -> Menxia 0-Token pre-gate MUST intercept & bounce back to implement!
+      if (callCount === 2) {
+        return new Response(JSON.stringify({
+          choices: [{
+            message: {
+              content: 'Submitting pass.',
+              tool_calls: [{
+                id: 'g1',
+                type: 'function',
+                function: {
+                  name: 'submit_gate_result',
+                  arguments: JSON.stringify({ decision: 'pass', reason: 'Updated ORDER_CHECK to 2' }),
+                },
+              }],
+            },
+          }],
+        }), { status: 200 })
+      }
+      // Turn 3 (Rework cycle 1 in implement): Worker restores the @biz anchor
+      if (callCount === 3) {
+        return new Response(JSON.stringify({
+          choices: [{
+            message: {
+              content: 'Restoring @biz anchor per Menxia finding.',
+              tool_calls: [{
+                id: 'w2',
+                type: 'function',
+                function: {
+                  name: 'write_file',
+                  arguments: JSON.stringify({
+                    path: 'src/order.ts',
+                    content: '// @biz BIZ-20261205-01 [RULE-01]: 严禁跳过幂等校验\nexport const ORDER_CHECK = 2\n',
+                  }),
+                },
+              }],
+            },
+          }],
+        }), { status: 200 })
+      }
+      // Turn 4+: Pass implement -> review -> verify
+      return new Response(JSON.stringify({
+        choices: [{
+          message: {
+            content: 'Clean and verified.',
+            tool_calls: [{
+              id: `g${callCount}`,
+              type: 'function',
+              function: {
+                name: 'submit_gate_result',
+                arguments: JSON.stringify({ decision: 'pass', reason: 'Anchor preserved and verified' }),
+              },
+            }],
+          },
+        }],
+      }), { status: 200 })
+    }
+
+    const runtime = new SuperAgentRuntime({
+      stateDir: join(dir, 'state'),
+      workspaceDir: wsDir,
+      dbPath: ':memory:',
+      skipLock: true,
+      llmFetch: mockLlmFetch,
+    })
+    await runtime.start()
+
+    try {
+      const intake = await runtime.rpc('intake', {
+        harness: 'antigravity',
+        conversation_id: 'menxia-conv',
+        text: 'Update ORDER_CHECK to 2 in src/order.ts',
+        workspace: wsDir,
+      }) as { trigger: { trigger_id: string } }
+      const routed = await runtime.rpc('route', {
+        decisions: [{
+          kind: 'accept',
+          trigger_id: intake.trigger.trigger_id,
+          title: 'Update ORDER_CHECK',
+          worktree_name: 'menxia-check',
+          runner_mode: 'headless',
+          workspace: wsDir,
+        }],
+      }) as { results: Array<{ ticket: { ticket_id: string } }> }
+      const ticketId = routed.results[0]!.ticket.ticket_id
+
+      await runtime.passes.pump()
+      await waitFor(() => runtime.store.tickets.get(ticketId)?.ended?.outcome === 'completed', 8000)
+
+      // 1. Implement prompt injected compact @biz guardrails
+      expect(seenUserPrompts[0]).toContain('[Sansheng-Liubu Active @biz Guardrails')
+      expect(seenUserPrompts[0]).toContain('BIZ-20261205-01')
+
+      // 2. Menxia 0-Token pre-gate intercepted Turn 2 and bounced directly to implement rework without calling Review
+      expect(seenUserPrompts[2]).toContain('[Upstream Rework Cycle 1/2]')
+      expect(seenUserPrompts[2]).toContain('BIZ-20261205-01')
+
+      const transcript = await runtime.executor.transcripts.inspect(ticketId, 50)
+      expect(transcript.some(e => e.event === 'stage.sansheng_menxia_gate' && e.passed === false && e.blockingCount === 1)).toBe(true)
+      expect(transcript.some(e => e.event === 'stage.rework_dispatch' && e.source === 'sansheng-menxia-pre-gate' && e.routerWoken === false)).toBe(true)
+    } finally {
+      await runtime.stop()
+      rmDirSafe(dir)
+    }
+  }, 15000)
 })

@@ -128,7 +128,7 @@ export function detectExternalWrite(input: unknown): ExternalWriteMatch {
 }
 
 const READONLY_MCP_TOOL_RE = /^(?:get|list|read|search|query|find|inspect|check|fetch|view|describe|show|status|ping|capabilities|hover|diagnostics|definition|references|symbols|lsp|document|type|call|inlay|folding|selection|completion)[_-]/i
-const READONLY_ECOSYSTEM_MCP_RE = /^(?:zhifangsi_(?:map|search|skeleton|impact|module_info|workflow_trace|check_invariants|bridge_status|repos)|yongle[_-]search|llm_wiki_(?:status|projects|files|read_file|reviews|search|graph))$/i
+const READONLY_ECOSYSTEM_MCP_RE = /^(?:zhifangsi_(?:map|search|skeleton|impact|module_info|workflow_trace|check_invariants|bridge_status|repos)|yongle[_-](?:search|recall|read|status)|llm_wiki_(?:status|projects|files|read_file|reviews|search|graph))$/i
 
 export interface ExternalMcpWriteInput {
   readonly server: string

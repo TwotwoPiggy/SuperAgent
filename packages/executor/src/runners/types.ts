@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdir
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import {
   collectHostEnvSecrets, redactStructuredArgs,
-  type Assignment, type EngineForExecutor, type Prompts, type ResolvedWorkspaceCustomizations, type Settings, type StageNodeSpec, type Store, type Ticket, type TicketInput, type TranscriptProvider,
+  type Assignment, type EngineForExecutor, type KnowledgeProvider, type Prompts, type ResolvedWorkspaceCustomizations, type Settings, type StageNodeSpec, type Store, type Ticket, type TicketInput, type TranscriptProvider,
 } from '@superagent/core'
 import type { AsyncJobManager, RunCommandOptions, RunCommandResult } from '../async-jobs.js'
 import type { ExternalWriteGuardrail } from '../guardrail-service.js'
@@ -28,6 +28,13 @@ export interface WorkerExecutionBackend {
   mcpCallTool?(server: string, tool: string, args: Record<string, unknown>): Promise<unknown>
 }
 
+export interface ErrorHintMatch {
+  entryId: string
+  hint: string
+}
+
+export type ErrorHintLookup = (errorText: string, ticketId: string, workspaceDir?: string) => ErrorHintMatch | undefined
+
 export interface WorkerToolContext {
   ticket: Ticket
   assignment: Assignment
@@ -42,6 +49,8 @@ export interface WorkerToolContext {
   guardrail?: ExternalWriteGuardrail
   customizations?: ResolvedWorkspaceCustomizations
   mcpHub?: ExternalMcpHub
+  knowledge?: KnowledgeProvider
+  errorHintLookup?: ErrorHintLookup
 }
 
 export interface WorkerRunContext extends WorkerToolContext {

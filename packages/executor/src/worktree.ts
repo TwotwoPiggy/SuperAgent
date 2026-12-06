@@ -34,6 +34,7 @@ export function ticketEnvVariables(ticket: Ticket, stateDir: string, settings: S
     SUPERAGENT_NAME: ticket.execution?.name ?? '',
     SUPERAGENT_DIRECTORY: ticket.execution?.directory ?? '',
     SUPERAGENT_WORKSPACE: ticket.execution?.workspaceDir ?? '',
+    SUPERAGENT_WORKSPACE_DIR: ticket.execution?.workspaceDir ?? '',
     SUPERAGENT_BRANCH_PREFIX: settings.executor.worktreePrefix,
   }
 }

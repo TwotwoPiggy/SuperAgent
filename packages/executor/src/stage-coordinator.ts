@@ -6,13 +6,15 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  KV, applyGateDecision, buildGateInstructionBlock, evaluateAdaptiveFastTrack, getStageSpec,
+  KV, applyGateDecision, auditWorktreeBizAnchorDiff, buildGateInstructionBlock, buildSanshengBizBriefForWorkspace,
+  evaluateAdaptiveFastTrack, getStageSpec,
   liveTicket, reportRelay, shouldUseMultiStagePipeline,
   type AppliedGateAction, type ExecutionMode, type GateFinding, type Relay,
   type StageGateResult, type StageNodeSpec, type TicketStageState, type WorkspaceDiffStats,
 } from '@superagent/core'
 import { createLocalExecutionBackend, type WorkerExecutionBackend, type WorkerRunContext, type WorkerRunner } from './runners/types.js'
 import { runZhifangsiPreGate, type ZhifangsiGateRunner } from './zhifangsi-gate.js'
+import { formatHubCollisionNote, type HubCollisionGuardPort } from './zhifangsi-hub-guard.js'
 
 export const DEFAULT_MAX_STAGE_REWORKS = 2
 const MAX_PIPELINE_HOPS = 12
@@ -20,6 +22,12 @@ const MAX_PIPELINE_HOPS = 12
 interface MutatingBackendTracker {
   readonly backend: WorkerExecutionBackend
   snapshotDiff(directory: string): WorkspaceDiffStats
+}
+
+function isInternalIgnoredDiffPath(relPath: string): boolean {
+  const norm = relPath.replace(/\\/g, '/').replace(/^\.\//, '')
+  // @biz BIZ-20261205-01 [RULE-02]: .planning/yongle/ 为永乐大典知识库索引与草稿目录，不计入工单业务代码 Diff
+  return norm.startsWith('.superagent/') || norm === '.superagent' || norm.startsWith('.planning/yongle/') || norm === '.planning/yongle'
 }
 
 function createMutatingBackendTracker(baseBackend: WorkerExecutionBackend, directory: string): MutatingBackendTracker {
@@ -41,15 +49,19 @@ function createMutatingBackendTracker(baseBackend: WorkerExecutionBackend, direc
         } catch { /* ignore */ }
       }
       const res = await baseBackend.writeFile(path, content)
-      touchedPaths.add(path)
-      const nextLines = countLines(content)
-      trackedLineDelta += Math.max(1, Math.abs(nextLines - prevLines) || nextLines)
+      if (!isInternalIgnoredDiffPath(path)) {
+        touchedPaths.add(path)
+        const nextLines = countLines(content)
+        trackedLineDelta += Math.max(1, Math.abs(nextLines - prevLines) || nextLines)
+      }
       return res
     },
     async editFile(path: string, target: string, replacement: string) {
       const res = await baseBackend.editFile(path, target, replacement)
-      touchedPaths.add(path)
-      trackedLineDelta += Math.max(countLines(target), countLines(replacement))
+      if (!isInternalIgnoredDiffPath(path)) {
+        touchedPaths.add(path)
+        trackedLineDelta += Math.max(countLines(target), countLines(replacement))
+      }
       return res
     },
   }
@@ -72,7 +84,7 @@ function createMutatingBackendTracker(baseBackend: WorkerExecutionBackend, direc
             if (rawLine.length < 4) continue
             const statusCode = rawLine.slice(0, 2)
             const relPath = rawLine.slice(3).trim().replace(/^"(.*)"$/, '$1')
-            if (!relPath || relPath.startsWith('.superagent/')) continue
+            if (!relPath || isInternalIgnoredDiffPath(relPath)) continue
             allPaths.add(relPath)
             if (statusCode === '??') {
               try {
@@ -96,7 +108,7 @@ function createMutatingBackendTracker(baseBackend: WorkerExecutionBackend, direc
           for (const row of numstatOut.split(/\r?\n/)) {
             if (!row.trim()) continue
             const [added, deleted, file] = row.split('\t')
-            if (!file || file.startsWith('.superagent/')) continue
+            if (!file || isInternalIgnoredDiffPath(file)) continue
             allPaths.add(file)
             const a = Number(added)
             const d = Number(deleted)
@@ -132,6 +144,7 @@ export class StageCoordinator {
     private readonly onRelay?: (relay: Relay) => void,
     private readonly onAttention?: (ticket: import('@superagent/core').Ticket, question: string) => void,
     private readonly zhifangsiGate: ZhifangsiGateRunner = runZhifangsiPreGate,
+    private readonly hubGuard?: HubCollisionGuardPort,
   ) {}
 
   async run(
@@ -220,7 +233,10 @@ export class StageCoordinator {
         },
       }
 
-      const stagePrompt = this.composeStagePrompt(baseCtx.initialPrompt, currentTicket.title, currentTicket.mandate.scope, baseCtx.directory, spec, state, hop)
+      const sanshengBrief = baseCtx.settings.bridges?.sansheng !== false && (spec.id === 'single' || spec.id === 'implement') && hop === 0 && state.reworkCount === 0
+        ? (buildSanshengBizBriefForWorkspace(baseCtx.directory) || (currentTicket.execution?.workspaceDir ? buildSanshengBizBriefForWorkspace(currentTicket.execution.workspaceDir) : ''))
+        : ''
+      const stagePrompt = this.composeStagePrompt(baseCtx.initialPrompt, currentTicket.title, currentTicket.mandate.scope, baseCtx.directory, spec, state, hop, sanshengBrief)
 
       const stageCtx: WorkerRunContext = {
         ...baseCtx,
@@ -314,10 +330,71 @@ export class StageCoordinator {
                 })
                 continue
               }
+              const warningLines = [...zfsGate.warningLines]
+              if (this.hubGuard && zfsGate.touchedTopHubs.length > 0) {
+                const repoKeyDir = currentTicket.execution?.workspaceDir ?? baseCtx.directory
+                const collisions = this.hubGuard.record(repoKeyDir, ticket.id, zfsGate.touchedTopHubs)
+                if (collisions.length > 0) {
+                  baseCtx.appendTranscript({
+                    event: 'stage.hub_collision_alert',
+                    ticketId: ticket.id,
+                    collisions,
+                  })
+                  warningLines.push(formatHubCollisionNote(ticket.id, collisions))
+                  this.hubGuard.notifyCollision?.(ticket.id, collisions)
+                }
+              }
               state.zhifangsiHints = {
-                warningLines: zfsGate.warningLines,
+                warningLines,
                 touchedTopHubs: zfsGate.touchedTopHubs,
                 affectedWorkflows: zfsGate.affectedWorkflows,
+              }
+            }
+
+            if (baseCtx.settings.bridges?.sansheng !== false) {
+              const menxiaAudit = auditWorktreeBizAnchorDiff(baseCtx.directory, {
+                workspaceDir: currentTicket.execution?.workspaceDir,
+              })
+              if (!menxiaAudit.skipped) {
+                baseCtx.appendTranscript({
+                  event: 'stage.sansheng_menxia_gate',
+                  passed: menxiaAudit.passed,
+                  blockingCount: menxiaAudit.findings.length,
+                })
+                if (!menxiaAudit.passed && menxiaAudit.findings.length > 0) {
+                  const nextRework = state.reworkCount + 1
+                  const reason = menxiaAudit.blockingReason ?? 'Menxia 0-Token @biz/@why anchor protection check failed.'
+                  if (nextRework > state.maxReworks) {
+                    const summary = `Exceeded maximum rework cycles (${state.maxReworks}) on sansheng menxia @biz gate: ${reason}`
+                    const updated = baseCtx.engine.report(ticket.id, { state: 'failed', summary })
+                    store.delete(KV.stages.state(ticket.id))
+                    const relay = reportRelay(updated, { state: 'failed', summary })
+                    if (relay) this.onRelay?.(relay)
+                    return { reported: true, summary }
+                  }
+                  state.currentStage = 'implement'
+                  state.reworkCount = nextRework
+                  state.lastReworkReason = reason
+                  state.lastFindings = menxiaAudit.findings
+                  state.history.push({
+                    stage: 'implement',
+                    decision: 'rework',
+                    reason,
+                    findingsCount: menxiaAudit.findings.length,
+                    at: new Date().toISOString(),
+                  })
+                  store.set(KV.stages.state(ticket.id), state)
+                  baseCtx.appendTranscript({
+                    event: 'stage.rework_dispatch',
+                    from: 'implement',
+                    to: 'implement',
+                    source: 'sansheng-menxia-pre-gate',
+                    reworkCount: nextRework,
+                    findingsCount: menxiaAudit.findings.length,
+                    routerWoken: false,
+                  })
+                  continue
+                }
               }
             }
           }
@@ -376,6 +453,7 @@ export class StageCoordinator {
       }
 
       if (capturedAction.kind === 'complete') {
+        this.hubGuard?.release(ticket.id)
         if (capturedAction.prNumber) {
           baseCtx.engine.bindThread(ticket.id, { source: 'github', id: String(capturedAction.prNumber) }, true)
         }
@@ -409,6 +487,7 @@ export class StageCoordinator {
       }
 
       if (capturedAction.kind === 'fail') {
+        this.hubGuard?.release(ticket.id)
         const updated = baseCtx.engine.report(ticket.id, {
           state: 'failed',
           summary: capturedAction.summary,
@@ -436,10 +515,11 @@ export class StageCoordinator {
     spec: StageNodeSpec,
     state: TicketStageState,
     hop: number,
+    sanshengBrief = '',
   ): string {
     const gateBlock = buildGateInstructionBlock(spec)
     if (hop === 0 && state.reworkCount === 0 && (spec.id === 'single' || spec.id === 'implement')) {
-      return `${initialPrompt}\n\n${gateBlock}`
+      return [initialPrompt, sanshengBrief, gateBlock].filter(Boolean).join('\n\n')
     }
 
     if (spec.id === 'implement' && state.reworkCount > 0) {

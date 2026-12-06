@@ -3,7 +3,8 @@ import { readResolvedSkillFile, resolveCustomizations, type ResolvedWorkspaceCus
 import { UserError } from '../domain/errors.js'
 import { latestReport, reached, runningAssignment, threadKey } from '../domain/model.js'
 import type { Ticket, Trigger } from '../domain/model.js'
-import type { JobLogProvider, TranscriptProvider } from '../domain/ports.js'
+import type { JobLogProvider, KnowledgeProvider, TranscriptProvider } from '../domain/ports.js'
+import { readSanshengResource } from '../infra/bridges.js'
 import type { Store } from '../storage/store.js'
 import {
   ASSIGNMENTS_PAGE_SIZE, INPUTS_PAGE_SIZE, assignmentLine, batchLine, decisionCard, decisionDetails,
@@ -11,6 +12,7 @@ import {
   triggerCard, triggerMessage, type TicketThread,
 } from './cards.js'
 import { builtInParts, type Prompts } from './prompts.js'
+import { readZhifangsiResource, type ZhifangsiResourceCli } from './zhifangsi-resources.js'
 
 export const RESOURCES: readonly { name: string; holds: string; executor?: true }[] = [
   { name: 'tickets', holds: 'ticket cards, newest first' },
@@ -40,6 +42,16 @@ export const RESOURCES: readonly { name: string; holds: string; executor?: true 
   { name: 'skill/<name>', holds: 'full SKILL.md or contained skill file', executor: true },
   { name: 'rules', holds: 'resolved global + project instruction rules index', executor: true },
   { name: 'rule/<id>', holds: 'full instruction rule content', executor: true },
+  { name: 'yongle/search:<query>', holds: 'compact Yongle Dadian knowledge hits with read pointers', executor: true },
+  { name: 'yongle/<level>/<id>', holds: 'paginated full body of a Yongle Dadian knowledge entry', executor: true },
+  { name: 'sansheng/board', holds: 'sansheng-liubu active task HUD (.sansheng/TASK.md)', executor: true },
+  { name: 'sansheng/<id>', holds: 'paginated sansheng-liubu object (BIZ/TASK/REQ/UAT/ALIGN) with bidirectional recall pointers', executor: true },
+  { name: 'zfs/index', holds: 'zhifangsi workspace wiki index (modules, workflows, invariants)', executor: true },
+  { name: 'zfs/map', holds: 'zhifangsi codebase strategic map (CLI or CODEBASE_MAP.md fallback)', executor: true },
+  { name: 'zfs/module/<name>', holds: 'zhifangsi module contract markdown', executor: true },
+  { name: 'zfs/invariant/<id>', holds: 'zhifangsi architectural invariant rule markdown', executor: true },
+  { name: 'zfs/workflow/<name>', holds: 'zhifangsi workflow trace markdown', executor: true },
+  { name: 'zfs/skeleton/<target>', holds: 'zhifangsi 1-hop neighborhood code skeleton (paginated)', executor: true },
 ]
 
 export interface ResourceContext {
@@ -47,7 +59,9 @@ export interface ResourceContext {
   prompts: Prompts
   transcripts?: TranscriptProvider
   jobs?: JobLogProvider
+  knowledge?: KnowledgeProvider
   customizations?: (ticketId?: string) => ResolvedWorkspaceCustomizations | undefined
+  zhifangsiCli?: ZhifangsiResourceCli
 }
 
 const DEFAULT_PAGE_CHARS = 4000
@@ -363,6 +377,106 @@ export async function readResource(
       always_apply: found.alwaysApply,
       ...(found.globs ? { globs: found.globs } : {}),
     }
+  }
+  if (resource.startsWith('yongle/')) {
+    const rest = resource.slice('yongle/'.length).trim()
+    if (!rest) throw new Error('Yongle resource path is required (use yongle/search:<query> or yongle/<level>/<id>)')
+    if (!ctx.knowledge) {
+      return {
+        resource,
+        available: false,
+        error: 'Yongle Dadian knowledge bridge is not active on this Daemon.',
+      }
+    }
+    const settings = store.settings()
+    const ticket = workerTicketId ? store.tickets.get(workerTicketId) : undefined
+    const defaultWs = settings.workspaces.find(w => w.default)?.path ?? settings.workspaces[0]?.path
+    const workspaceDir = ticket?.execution?.workspaceDir ?? defaultWs
+
+    if (rest.startsWith('search:')) {
+      const query = rest.slice('search:'.length).trim()
+      if (!query) throw new Error('Search query is required for yongle/search:<query>')
+      const hits = await ctx.knowledge.search(query, {
+        level: 'auto',
+        limit: Math.max(1, Math.min(10, limit ?? 5)),
+        workspaceDir,
+      })
+      return {
+        resource,
+        available: true,
+        query,
+        hits,
+      }
+    }
+
+    const slash = rest.indexOf('/')
+    const level = slash > 0 ? rest.slice(0, slash).trim() : 'auto'
+    const id = slash > 0 ? rest.slice(slash + 1).trim() : rest
+    if (!id) throw new Error(`Invalid yongle entry resource: ${resource}`)
+    const entry = await ctx.knowledge.readEntry(level, id, {
+      offset,
+      limit: limit ?? DEFAULT_PAGE_CHARS,
+      workspaceDir,
+    })
+    if (!entry) {
+      return {
+        resource,
+        available: true,
+        found: false,
+        error: `Yongle knowledge entry not found: ${rest}`,
+      }
+    }
+    return {
+      resource,
+      available: true,
+      found: true,
+      ...entry,
+    }
+  }
+  if (resource === 'sansheng/board' || resource.startsWith('sansheng/')) {
+    const targetId = resource.slice('sansheng/'.length).trim()
+    if (!targetId) throw new Error('Sansheng resource id is required')
+    const settings = store.settings()
+    const ticket = workerTicketId ? store.tickets.get(workerTicketId) : undefined
+    if (workerTicketId && !ticket) throw new UserError('unknownTicket')
+    const defaultWs = ctx.customizations?.(workerTicketId)?.workspaceDir
+      ?? settings.workspaces.find(w => w.default)?.path
+      ?? settings.workspaces[0]?.path
+    const scopedDirs = workerTicketId
+      ? [ticket?.execution?.directory, ticket?.execution?.workspaceDir].filter((d): d is string => Boolean(d))
+      : [defaultWs].filter((d): d is string => Boolean(d))
+
+    let snapshot
+    for (const dir of scopedDirs) {
+      snapshot = readSanshengResource(dir, targetId)
+      if (snapshot) break
+    }
+    if (!snapshot) throw new Error(`Unknown sansheng resource: ${targetId}`)
+    const page = textPage(resource, snapshot.content, offset, limit ?? DEFAULT_PAGE_CHARS)
+    return {
+      ...page,
+      sansheng_id: snapshot.id,
+      kind: snapshot.kind,
+      source_path: snapshot.sourcePath,
+      related: snapshot.related,
+    }
+  }
+  if (resource.startsWith('zfs/')) {
+    const settings = store.settings()
+    const ticket = workerTicketId ? store.tickets.get(workerTicketId) : undefined
+    if (workerTicketId && !ticket) throw new UserError('unknownTicket')
+    const defaultWs = ctx.customizations?.(workerTicketId)?.workspaceDir
+      ?? settings.workspaces.find(w => w.default)?.path
+      ?? settings.workspaces[0]?.path
+    return await readZhifangsiResource({
+      resource,
+      workspaceDir: ticket?.execution?.workspaceDir ?? defaultWs,
+      worktreeDir: ticket?.execution?.directory,
+      settings,
+      offset,
+      limit: limit ?? DEFAULT_PAGE_CHARS,
+      execCli: ctx.zhifangsiCli,
+    })
   }
   throw new Error(`Unknown resource: ${resource}`)
 }

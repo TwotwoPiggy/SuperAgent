@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'node:path'
 import { lockSync } from 'proper-lockfile'
 import {
   Effects, Engine, HealthBoard, KV, PromptCanaryManager, Prompts, SINGLE_STAGE_SPEC, Store, UserError,
-  applyGateDecision, composePrompt, eventNotice, fitImText, followupNotice, key, normalizePathKey, reportRelay, resolveCustomizations,
+  applyGateDecision, composePrompt, enrichWorkspacesWithZhifangsi, eventNotice, fitImText, followupNotice, key, normalizePathKey, reportRelay, resolveCustomizations,
   resolveWorkspacePath, settingsPolicy, ticketCard, triggerCard, threadCard, decisionCard, ticketDetails, readResource,
   type Settings, type SettingsOrigin, type Ticket, type WorkspaceEntry,
 } from '@superagent/core'
@@ -20,6 +20,7 @@ import { runWatchdogAudit, type WatchdogAuditOptions, type WatchdogReport } from
 import { MasterAssessor } from './assessor.js'
 import { Passes } from './passes.js'
 import { SettingsService } from './settings-service.js'
+import { YongleKnowledgeBridge } from './yongle-bridge.js'
 
 function composedPromptHelper(role: 'orchestrator' | 'worker', prompts: Prompts, settings: Settings) {
   return composePrompt(role, prompts.current().config, settings)
@@ -73,6 +74,7 @@ export class SuperAgentRuntime implements SourceHost {
   readonly outbox: Outbox
   readonly drafts: FrozenDraftManager
   readonly clarify: ClarifySessionRouter
+  readonly yongle: YongleKnowledgeBridge
   readonly executor: HybridExecutor
   readonly assessor: MasterAssessor
   readonly engine: Engine
@@ -149,6 +151,7 @@ export class SuperAgentRuntime implements SourceHost {
     })
     this.drafts = new FrozenDraftManager(this.store)
     this.clarify = new ClarifySessionRouter(this.store, options.clarifyClassifier)
+    this.yongle = new YongleKnowledgeBridge(this.workspaceDir)
 
     const runtime = this
     this.executor = new HybridExecutor({
@@ -167,6 +170,12 @@ export class SuperAgentRuntime implements SourceHost {
       customRunner: options.customRunner,
       llmFetch: options.llmFetch,
       reviewRunner: options.reviewRunner,
+      knowledge: this.yongle,
+      errorHintLookup: (errorText, ticketId, workspaceDir) => (
+        this.store.settings().bridges?.yongle
+          ? this.yongle.lookupErrorHint(errorText, ticketId, workspaceDir ?? this.workspaceDir)
+          : undefined
+      ),
       ...(options.nativeLeaseTimeoutMs !== undefined ? { nativeLeaseTimeoutMs: options.nativeLeaseTimeoutMs } : {}),
     })
 
@@ -201,6 +210,7 @@ export class SuperAgentRuntime implements SourceHost {
       emit: event => {
         if (event.type === 'ticket.ended') {
           this.canary.recordTicketOutcome(event.data.ticketId, event.data.outcome === 'completed' || event.data.outcome === 'merged')
+          void this.triggerYongleDraftOnTicketEnd(event.data.ticketId, event.data.outcome)
         }
         if (!this.quiet) {
           const notice = eventNotice(event, id => this.store.tickets.get(id))
@@ -676,7 +686,7 @@ export class SuperAgentRuntime implements SourceHost {
           if (!target) throw new Error('id or path is required for workspaces default')
           return await this.setDefaultWorkspace(target, 'tool')
         }
-        const list = this.listWorkspaces()
+        const list = enrichWorkspacesWithZhifangsi(this.listWorkspaces(), this.store.settings())
         const def = list.find(w => w.default)?.path ?? list[0]?.path ?? this.workspaceDir ?? null
         return { workspaces: list, default_workspace: def, revision: this.store.blockRevision('workspaces') }
       }
@@ -890,6 +900,7 @@ export class SuperAgentRuntime implements SourceHost {
             prompts: this.prompts,
             transcripts: this.executor.transcripts,
             jobs: this.executor.jobs,
+            knowledge: this.yongle,
             customizations: tid => this.inspectCustomizations(undefined, tid),
           },
           String(params.resource),
@@ -1224,6 +1235,31 @@ export class SuperAgentRuntime implements SourceHost {
       }
       default:
         throw new Error(`Unknown RPC method: ${method}`)
+    }
+  }
+
+  private async triggerYongleDraftOnTicketEnd(ticketId: string, outcome: string): Promise<void> {
+    try {
+      const settings = this.store.settings()
+      if (!settings.bridges?.yongle) return
+      const ticket = this.store.tickets.get(ticketId)
+      if (!ticket) return
+      const stageState = this.store.get(KV.stages.state(ticketId))
+      const jobs = this.executor.jobs.list(ticketId)
+      const transcript = await this.executor.transcripts.inspect(ticketId, 40)
+      const origin = this.store.triggers.get(ticket.origin.triggerId)
+      await this.yongle.maybeDistillTicketDraft({
+        ticket,
+        outcome,
+        originText: origin?.text,
+        transcript,
+        stageState,
+        jobs,
+        workspaceDir: ticket.execution?.workspaceDir ?? this.workspaceDir,
+        settings,
+      })
+    } catch {
+      // Never block or crash ticket termination on optional knowledge distillation
     }
   }
 }

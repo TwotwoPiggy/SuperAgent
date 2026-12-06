@@ -2,10 +2,10 @@
 import { join } from 'node:path'
 import {
   KV, Later, allowedSender, buildWorkerBridgeGuidance, computeCatalogContextInjection,
-  detectEcosystemBridges, evaluateSpeakerAuthority, key, liveTicket, reportRelay,
+  detectEcosystemBridges, enrichWorkspacesWithZhifangsi, evaluateSpeakerAuthority, key, liveTicket, reportRelay,
   resolveCustomizations, resolveWorkspacePath, runningAssignment, ticketStage,
   type AssessmentOutcome, type Assignment, type Effects, type EngineForExecutor, type Execution,
-  type Executor, type HealthEntry, type Prompts, type Relay, type ResolvedWorkspaceCustomizations, type Settings, type Store, type Ticket, type TicketInput, type Trigger,
+  type Executor, type HealthEntry, type KnowledgeProvider, type Prompts, type Relay, type ResolvedWorkspaceCustomizations, type Settings, type Store, type Ticket, type TicketInput, type Trigger,
 } from '@superagent/core'
 import { AsyncJobManager, type ManagedJob } from './async-jobs.js'
 import { ByomBroker, createByomExecutionBackend, type ByomJobCompletedEvent } from './byom.js'
@@ -15,11 +15,12 @@ import { ExternalMcpHub } from './mcp-client.js'
 import { NativeIdeBridge } from './native-bridge.js'
 import { isStoppedError } from './procwatch.js'
 import { StageCoordinator } from './stage-coordinator.js'
+import { HubCollisionTracker, formatHubCollisionNote } from './zhifangsi-hub-guard.js'
 import { DshCliRunner } from './runners/dsh-cli.js'
 import { OpenAICompatRunner } from './runners/openai-compat.js'
 import {
   FileTranscriptStore, LiveWorkerSession, createLocalExecutionBackend,
-  type LiveWorkerEvent, type WorkerExecutionBackend, type WorkerRunner,
+  type ErrorHintLookup, type LiveWorkerEvent, type WorkerExecutionBackend, type WorkerRunner,
 } from './runners/types.js'
 import { executionRoot, prepareTicketWorkspace, ticketEnvVariables, ticketWorktreeName } from './worktree.js'
 
@@ -53,12 +54,15 @@ export interface HybridExecutorHost {
   readonly llmFetch?: typeof fetch
   readonly reviewRunner?: AssistedReviewRunner
   readonly nativeLeaseTimeoutMs?: number
+  readonly knowledge?: KnowledgeProvider
+  readonly errorHintLookup?: ErrorHintLookup
 }
 
 export class HybridExecutor implements Executor {
   readonly jobs: AsyncJobManager
   readonly guardrail: ExternalWriteGuardrail
   readonly stageCoordinator: StageCoordinator
+  readonly hubCollisions = new HubCollisionTracker()
   readonly nativeBridge = new NativeIdeBridge()
   readonly byomBroker = new ByomBroker()
   readonly transcripts: FileTranscriptStore
@@ -80,7 +84,23 @@ export class HybridExecutor implements Executor {
       llmFetch: host.llmFetch,
       reviewRunner: host.reviewRunner,
     })
-    this.stageCoordinator = new StageCoordinator(host.onRelay, host.onAttention)
+    this.stageCoordinator = new StageCoordinator(host.onRelay, host.onAttention, undefined, {
+      record: (repoDir, ticketId, hubs) => this.hubCollisions.record(repoDir, ticketId, hubs),
+      release: (ticketId) => this.hubCollisions.release(ticketId),
+      notifyCollision: (ticketId, collisions) => {
+        const noteText = formatHubCollisionNote(ticketId, collisions)
+        for (const c of collisions) {
+          for (const otherId of c.otherTicketIds) {
+            this.transcripts.append(otherId, {
+              event: 'worker.hub_collision_notice',
+              fromTicketId: ticketId,
+              hubPath: c.hubPath,
+              note: noteText,
+            })
+          }
+        }
+      },
+    })
 
     this.jobs.on('job.completed', (evt: { job: ManagedJob; outputTail: string }) => {
       this.handleJobCompleted(evt.job, evt.outputTail)
@@ -614,6 +634,8 @@ export class HybridExecutor implements Executor {
           guardrail: this.guardrail,
           ...(customizations ? { customizations } : {}),
           ...(mcpHub ? { mcpHub } : {}),
+          ...(this.host.knowledge ? { knowledge: this.host.knowledge } : {}),
+          ...(this.host.errorHintLookup ? { errorHintLookup: this.host.errorHintLookup } : {}),
           ...(allSeedReadonly ? { forceReadOnlyTurn: true } : {}),
           initialPrompt,
           signal: combined,
@@ -707,7 +729,7 @@ export class HybridExecutor implements Executor {
     const res = computeCatalogContextInjection({
       ticketId,
       directory: spillBaseDir,
-      workspaces: settings.workspaces as unknown as Array<Record<string, unknown>>,
+      workspaces: enrichWorkspacesWithZhifangsi(settings.workspaces, settings) as unknown as Array<Record<string, unknown>>,
       rules: effectiveRules.filter(r => r.enabled) as unknown as Array<Record<string, unknown>>,
       bridges: settings.bridges as unknown as Record<string, unknown>,
       ...(customizations ? {

@@ -259,4 +259,56 @@ describe('@superagent/core dual-layer (global + project) Rules, Skills, and MCP 
       rmDirSafe(root)
     }
   })
+
+  it('serves sansheng/board and sansheng/<id> with bidirectional recall pointers and worker workspace isolation', async () => {
+    clearCustomizationsCache()
+    const root = mkdtempSync(join(tmpdir(), 'sa-sansheng-res-'))
+    const wsA = join(root, 'repo-a')
+    const wsB = join(root, 'repo-b')
+    const store = new Store(':memory:')
+    try {
+      const prompts = new Prompts(store)
+      writeFile(join(wsA, '.sansheng', 'TASK.md'), '# HUD\n- [ ] `[TASK-01]` 门禁联动 (溯源: REQ-03)\n')
+      writeFile(
+        join(wsA, '.sansheng', 'context', 'BIZ-20261205-01.md'),
+        '---\nid: BIZ-20261205-01\ntitle: 核心风控红线\nstatus: active\n---\n关联 thread/feishu:oc_01 与 ticket/tkt_01，约束 REQ-03。',
+      )
+      writeFile(join(wsB, '.sansheng', 'TASK.md'), '# Secret Workspace B Board\n')
+
+      const customizationsA = resolveCustomizations({ workspaceDir: wsA })
+      const ctx = { store, prompts, customizations: () => customizationsA }
+
+      const board = await readResource(ctx, 'sansheng/board')
+      expect(board.text).toContain('TASK-01')
+      expect(board.related).toContain('sansheng/REQ-03')
+
+      const biz = await readResource(ctx, 'sansheng/BIZ-20261205-01')
+      expect(biz.text).toContain('核心风控红线')
+      expect(biz.related).toContain('thread/feishu:oc_01')
+      expect(biz.related).toContain('ticket/tkt_01')
+
+      // 路径穿越拦截
+      await expect(readResource(ctx, 'sansheng/../secret')).rejects.toThrow(/Invalid sansheng resource id/)
+
+      // Worker 作用域严格隔离：仅能读取自身 Ticket 绑定的工作区 wsA，不能读 wsB
+      store.tickets.save({
+        id: 'tkt_iso',
+        title: 'Isolated Worker Ticket',
+        origin: { triggerId: 'trg_1', triggerIds: ['trg_1'], thread: 'ide:1', actor: 'op', at: new Date().toISOString() },
+        mandate: { scope: 'test', strength: 'explicit', policyVersion: 1 },
+        execution: { workspaceDir: wsA, directory: wsA },
+        assignments: [],
+        inputs: [],
+        undelivered: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+      const workerBoard = await readResource({ store, prompts }, 'sansheng/board', 0, undefined, 'tkt_iso')
+      expect(workerBoard.text).toContain('TASK-01')
+      expect(workerBoard.text).not.toContain('Secret Workspace B')
+    } finally {
+      store.close()
+      rmDirSafe(root)
+    }
+  })
 })
