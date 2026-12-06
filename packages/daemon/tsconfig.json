@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "references": [
+    { "path": "../core" },
+    { "path": "../sources" },
+    { "path": "../executor" },
+    { "path": "../panel" },
+    { "path": "../watchdog" }
+  ],
+  "include": ["src/**/*.ts"]
+}

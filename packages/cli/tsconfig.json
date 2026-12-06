@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "references": [
+    { "path": "../core" },
+    { "path": "../sources" },
+    { "path": "../executor" },
+    { "path": "../daemon" },
+    { "path": "../watchdog" },
+    { "path": "../adapter-dsh" },
+    { "path": "../adapters-ide" }
+  ],
+  "include": ["src/**/*.ts"]
+}

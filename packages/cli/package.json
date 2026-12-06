@@ -1,0 +1,24 @@
+{
+  "name": "@superagent/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "superagent": "./bin/superagent.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@superagent/adapter-dsh": "workspace:*",
+    "@superagent/adapters-ide": "workspace:*",
+    "@superagent/core": "workspace:*",
+    "@superagent/daemon": "workspace:*",
+    "@superagent/executor": "workspace:*",
+    "@superagent/sources": "workspace:*",
+    "@superagent/watchdog": "workspace:*"
+  }
+}

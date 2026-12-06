@@ -1,0 +1,75 @@
+# DeepSeek Harness (dsh) bundle layer for universal-superagent.
+# Provides isolated Router and Worker presets (5s shell timeout, Router write/edit stripped).
+- insert:
+    - id: universal-superagent
+      name: "@superagent/adapter-dsh"
+      config:
+        mode: attached
+        daemonUrl: http://127.0.0.1:3088
+        port: 3088
+    - id: dsh-superagent-worker-preset
+      name: "@deepseek-ai/dsh-agent-preset"
+      config:
+        id: dsh-superagent-worker
+        name: universal-superagent Worker
+        description: Isolated Worker preset with 5s async job transition and coding tools only.
+        order: 90
+        plugins:
+          - id: persona
+            name: "@deepseek-ai/dsh-persona"
+            config:
+              prefix: You are a universal-superagent Worker powered by {{model}}.
+          - id: time-context
+            name: "@deepseek-ai/dsh-time-context"
+          - id: shell
+            name: cordis:group
+            group: true
+            isolate:
+              shell: true
+            config:
+              - id: bash-sandbox
+                name: "@deepseek-ai/dsh-bash-sandbox"
+                disabled: !!js process.platform === 'win32'
+                config:
+                  timeoutMs: 5000
+                  maxTimeoutMs: 5000
+              - id: pwsh-sandbox
+                name: "@deepseek-ai/dsh-pwsh-sandbox"
+                disabled: !!js process.platform !== 'win32'
+                config:
+                  timeoutMs: 5000
+                  maxTimeoutMs: 5000
+              - id: tool-bash
+                name: "@deepseek-ai/dsh-tool-bash"
+                disabled: !!js process.platform === 'win32'
+              - id: tool-pwsh
+                name: "@deepseek-ai/dsh-tool-pwsh"
+                disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: "@deepseek-ai/dsh-tool-fs"
+          - id: tool-fs-search
+            name: "@deepseek-ai/dsh-tool-fs-search"
+          - id: tool-jobs
+            name: "@deepseek-ai/dsh-tool-jobs"
+            config:
+              waitTimeoutMs: 5000
+              maxWaitTimeoutMs: 5000
+    - id: dsh-superagent-router-preset
+      name: "@deepseek-ai/dsh-agent-preset"
+      config:
+        id: dsh-superagent-router
+        name: universal-superagent Router
+        description: Resident Router preset; never executes long commands or modifies files directly.
+        order: 91
+        plugins:
+          - id: persona
+            name: "@deepseek-ai/dsh-persona"
+            config:
+              prefix: You are the universal-superagent Router. Assess, route, and coordinate Workers via superagent_* tools only.
+          - id: time-context
+            name: "@deepseek-ai/dsh-time-context"
+          - id: tool-jobs
+            name: "@deepseek-ai/dsh-tool-jobs"
+            config:
+              waitTimeoutMs: 5000
+              maxWaitTimeoutMs: 5000
