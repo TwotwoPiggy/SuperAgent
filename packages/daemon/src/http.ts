@@ -186,7 +186,13 @@ export async function startDaemonHttpServer(
           current: runtime.prompts.current(),
           history: runtime.prompts.history(20),
           canary: runtime.canary.getCanary() ?? null,
+          canaryEvaluation: runtime.canary.evaluateCanary(),
         })
+        return
+      }
+      if (method === 'GET' && path === '/api/benchmark') {
+        const recent = Number(url.searchParams.get('recent') || 20)
+        sendJson(res, 200, runtime.benchmarkReport({ recent: Number.isFinite(recent) ? recent : 20 }))
         return
       }
       if (method === 'GET' && path === '/api/sources') {

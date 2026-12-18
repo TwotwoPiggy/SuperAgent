@@ -1,16 +1,16 @@
 {
   "stats": {
-    "totalFiles": 80,
-    "totalSymbols": 421,
+    "totalFiles": 143,
+    "totalSymbols": 734,
     "totalEdges": 0,
-    "cacheHits": 62,
-    "cacheMisses": 18,
-    "generatedAt": "2026-11-27T18:17:08.114Z"
+    "cacheHits": 108,
+    "cacheMisses": 35,
+    "generatedAt": "2026-12-09T12:41:27.130Z"
   },
   "nodes": {
     "packages/adapter-dsh/src/index.ts": {
-      "mtimeMs": 1795536247758.5562,
-      "size": 7018,
+      "mtimeMs": 1796523700323.9866,
+      "size": 8319,
       "ext": ".ts",
       "exports": [
         "name",
@@ -35,14 +35,14 @@
         "guardToolInvocation",
         "DshContextLike"
       ],
-      "skeleton": "### 📄 `packages/adapter-dsh/src/index.ts`\n```ts\nexport const name = 'universal-superagent' // L9\nexport const inject = ['tools'] as const // L10\nexport interface DshAdapterConfig { // L12\nexport const Config = { // L21\nexport function checkRouterNoWaitGuard(toolName: string, input: unknown): string | undefined { // L32\nexport function guardToolInvocation(role: McpRoleFilter, toolName: string, input: unknown): string | undefined { // L49\nexport interface DshContextLike { // L60\n```",
-      "lines": 166,
+      "skeleton": "### 📄 `packages/adapter-dsh/src/index.ts`\n```ts\nexport const name = 'universal-superagent' // L12\nexport const inject = ['tools'] as const // L13\nexport interface DshAdapterConfig { // L15\nexport const Config = { // L24\nexport function checkRouterNoWaitGuard(toolName: string, input: unknown): string | undefined { // L35\nexport function guardToolInvocation(role: McpRoleFilter, toolName: string, input: unknown): string | undefined { // L52\nexport interface DshContextLike { // L63\n```",
+      "lines": 186,
       "dependencies": [],
       "dependents": []
     },
     "packages/adapter-dsh/tests/dsh.spec.ts": {
-      "mtimeMs": 1795614553199.6887,
-      "size": 5362,
+      "mtimeMs": 1796523700324.9858,
+      "size": 5474,
       "ext": ".ts",
       "exports": [],
       "imports": [
@@ -61,8 +61,8 @@
       "dependents": []
     },
     "packages/adapters-ide/src/ecosystem.ts": {
-      "mtimeMs": 1795097491555.2317,
-      "size": 218,
+      "mtimeMs": 1796523700329.9976,
+      "size": 224,
       "ext": ".ts",
       "exports": [],
       "imports": [],
@@ -74,8 +74,8 @@
       "dependents": []
     },
     "packages/adapters-ide/src/index.ts": {
-      "mtimeMs": 1795097001280.629,
-      "size": 93,
+      "mtimeMs": 1796523700331.9854,
+      "size": 96,
       "ext": ".ts",
       "exports": [],
       "imports": [],
@@ -87,8 +87,8 @@
       "dependents": []
     },
     "packages/adapters-ide/src/installer.ts": {
-      "mtimeMs": 1795803189489.0244,
-      "size": 11914,
+      "mtimeMs": 1796523700332.992,
+      "size": 12176,
       "ext": ".ts",
       "exports": [
         "TargetHarness",
@@ -127,8 +127,8 @@
       "dependents": []
     },
     "packages/adapters-ide/src/templates.ts": {
-      "mtimeMs": 1795803183584.377,
-      "size": 10602,
+      "mtimeMs": 1796819732415.584,
+      "size": 12016,
       "ext": ".ts",
       "exports": [
         "ANTIGRAVITY_ROUTER_SKILL",
@@ -154,38 +154,269 @@
         "QODER_ROUTER_RULE",
         "QODER_WORKER_RULE"
       ],
-      "skeleton": "### 📄 `packages/adapters-ide/src/templates.ts`\n```ts\nexport const ANTIGRAVITY_ROUTER_SKILL = `--- // L2\nexport const ANTIGRAVITY_WORKER_SKILL = `--- // L29\nexport const ANTIGRAVITY_WATCHDOG_SKILL = `--- // L44\nexport const COPILOT_INSTRUCTIONS_BLOCK = `## Universal Super Agent (Router / Worker 规范) // L56\nexport const COPILOT_PROMPT = `--- // L65\nexport const COPILOT_ROUTER_AGENT = `--- // L76\nexport const COPILOT_WORKER_AGENT = `--- // L89\nexport const QODER_ROUTER_RULE = `# Universal Super Agent - Router 规范 (Qoder) // L102\nexport const QODER_WORKER_RULE = `# Universal Super Agent - Worker 规范 (Qoder) // L111\n```",
-      "lines": 119,
+      "skeleton": "### 📄 `packages/adapters-ide/src/templates.ts`\n```ts\nexport const ANTIGRAVITY_ROUTER_SKILL = `--- // L2\nexport const ANTIGRAVITY_WORKER_SKILL = `--- // L29\nexport const ANTIGRAVITY_WATCHDOG_SKILL = `--- // L45\nexport const COPILOT_INSTRUCTIONS_BLOCK = `## Universal Super Agent (Router / Worker 规范) // L57\nexport const COPILOT_PROMPT = `--- // L66\nexport const COPILOT_ROUTER_AGENT = `--- // L77\nexport const COPILOT_WORKER_AGENT = `--- // L90\nexport const QODER_ROUTER_RULE = `# Universal Super Agent - Router 规范 (Qoder) // L104\nexport const QODER_WORKER_RULE = `# Universal Super Agent - Worker 规范 (Qoder) // L113\n```",
+      "lines": 122,
       "dependencies": [],
       "dependents": []
     },
     "packages/cli/src/index.ts": {
-      "mtimeMs": 1795803196131.4082,
-      "size": 15813,
+      "mtimeMs": 1796819765271.7925,
+      "size": 27884,
       "ext": ".ts",
       "exports": [
-        "parseArgs"
+        "parseArgs",
+        "StorageDirAudit",
+        "StateStorageAudit",
+        "auditStateStorage"
       ],
       "imports": [
         "node:child_process",
         "node:fs",
         "node:os",
         "node:path",
+        "node:readline",
         "node:url",
+        "@superagent/core",
         "@superagent/executor"
       ],
       "inherits": [],
       "symbols": [
-        "parseArgs"
+        "parseArgs",
+        "StorageDirAudit",
+        "StateStorageAudit",
+        "auditStateStorage"
       ],
-      "skeleton": "### 📄 `packages/cli/src/index.ts`\n```ts\nexport function parseArgs(argv: string[]) { // L20\n```",
-      "lines": 391,
+      "skeleton": "### 📄 `packages/cli/src/index.ts`\n```ts\nexport function parseArgs(argv: string[]) { // L22\nexport interface StorageDirAudit { // L98\nexport interface StateStorageAudit { // L105\nexport function auditStateStorage(stateDir: string, staleDays = 30): StateStorageAudit { // L156\n```",
+      "lines": 731,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/customizations/hooks-loader.ts": {
+      "mtimeMs": 1796556218216.0266,
+      "size": 13517,
+      "ext": ".ts",
+      "exports": [
+        "loadHooks"
+      ],
+      "imports": [
+        "node:path"
+      ],
+      "inherits": [],
+      "symbols": [
+        "loadHooks"
+      ],
+      "skeleton": "### 📄 `packages/core/src/customizations/hooks-loader.ts`\n```ts\nexport function loadHooks(params: { // L242\n```",
+      "lines": 405,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/customizations/index.ts": {
+      "mtimeMs": 1796556218218.0618,
+      "size": 13635,
+      "ext": ".ts",
+      "exports": [
+        "loadEffectiveCustomizationsConfig",
+        "resolveCustomizations",
+        "pruneCustomizationsForExecution",
+        "clearCustomizationsCache"
+      ],
+      "imports": [
+        "node:crypto",
+        "node:path",
+        "zod",
+        "../policy/policy.js",
+        "./hooks-loader.js",
+        "./mcp-loader.js",
+        "./rules-loader.js",
+        "./skills-loader.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "loadEffectiveCustomizationsConfig",
+        "CachedResolution",
+        "resolveCustomizations",
+        "pruneCustomizationsForExecution",
+        "clearCustomizationsCache"
+      ],
+      "skeleton": "### 📄 `packages/core/src/customizations/index.ts`\n```ts\nexport function loadEffectiveCustomizationsConfig(params: { // L58\ninterface CachedResolution { // L119\nexport function resolveCustomizations(options: ResolveCustomizationsOptions = {}): ResolvedWorkspaceCustomizations { // L211\nexport function pruneCustomizationsForExecution( // L304\nexport function clearCustomizationsCache(): void { // L326\n```",
+      "lines": 329,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/customizations/mcp-loader.ts": {
+      "mtimeMs": 1796529355654.8716,
+      "size": 8522,
+      "ext": ".ts",
+      "exports": [
+        "loadExternalMcpServers"
+      ],
+      "imports": [
+        "node:path",
+        "./types.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "loadExternalMcpServers"
+      ],
+      "skeleton": "### 📄 `packages/core/src/customizations/mcp-loader.ts`\n```ts\nexport function loadExternalMcpServers(params: { // L169\n```",
+      "lines": 222,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/customizations/rules-loader.ts": {
+      "mtimeMs": 1796529355645.3025,
+      "size": 8384,
+      "ext": ".ts",
+      "exports": [
+        "loadInstructionRules",
+        "loadEffectivePolicyRules"
+      ],
+      "imports": [
+        "node:path",
+        "../policy/policy.js",
+        "./types.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "loadInstructionRules",
+        "loadEffectivePolicyRules"
+      ],
+      "skeleton": "### 📄 `packages/core/src/customizations/rules-loader.ts`\n```ts\nexport function loadInstructionRules(params: { // L94\nexport function loadEffectivePolicyRules(params: { // L195\n```",
+      "lines": 239,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/customizations/shared.ts": {
+      "mtimeMs": 1796529291163.5845,
+      "size": 14998,
+      "ext": ".ts",
+      "exports": [
+        "resolveHomeDir",
+        "normalizePathKey",
+        "candidateProjectRoots",
+        "readTextSafe",
+        "readJsonSafe",
+        "listDirEntriesSafe",
+        "collectMarkdownFiles",
+        "statStamp",
+        "parseFrontmatter",
+        "normalizeSlug",
+        "firstParagraphPreview",
+        "expandPlaceholders",
+        "resolveRealSafe",
+        "isPathInsideRoot",
+        "safeContainedFile",
+        "matchesWildcardPattern",
+        "matchesAnyWildcard",
+        "isCustomizationItemAllowed",
+        "matchesPathGlobs",
+        "extractCandidatePathsFromText"
+      ],
+      "imports": [
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "inherits": [],
+      "symbols": [
+        "resolveHomeDir",
+        "normalizePathKey",
+        "candidateProjectRoots",
+        "readTextSafe",
+        "readJsonSafe",
+        "listDirEntriesSafe",
+        "collectMarkdownFiles",
+        "statStamp",
+        "parseFrontmatter",
+        "normalizeSlug",
+        "firstParagraphPreview",
+        "expandPlaceholders",
+        "resolveRealSafe",
+        "isPathInsideRoot",
+        "safeContainedFile",
+        "matchesWildcardPattern",
+        "matchesAnyWildcard",
+        "isCustomizationItemAllowed",
+        "matchesPathGlobs",
+        "extractCandidatePathsFromText"
+      ],
+      "skeleton": "### 📄 `packages/core/src/customizations/shared.ts`\n```ts\nexport function resolveHomeDir(explicit?: string): string { // L6\nexport function normalizePathKey(p: string): string { // L10\nexport function candidateProjectRoots(workspaceDir?: string, worktreeDir?: string): string[] { // L15\nexport function readTextSafe(filePath: string): string | undefined { // L31\nexport function readJsonSafe(filePath: string, warnings?: string[]): unknown { // L42\nexport function listDirEntriesSafe(dirPath: string): Array<{ name: string; isDirectory: boolean; isFile: boolean }> { // L53\nexport function collectMarkdownFiles(dirPath: string, extensions: readonly string[] = ['.md', '.mdc']): string[] { // L66\nexport function statStamp(path: string): string { // L73\nexport function parseFrontmatter(raw: string): { attributes: Record<string, unknown>; body: string } { // L106\nexport function normalizeSlug(raw: string): string { // L185\nexport function firstParagraphPreview(markdown: string, maxChars = 140): string { // L193\nexport function expandPlaceholders( // L205\nexport function resolveRealSafe(p: string): string { // L223\nexport function isPathInsideRoot(rootDir: string, candidatePath: string): boolean { // L231\nexport function safeContainedFile(rootDir: string, relSubpath: string): string { // L241\nexport function matchesWildcardPattern(value: string, rawPattern: string): boolean { // L324\nexport function matchesAnyWildcard(identifiers: readonly string[], patterns: readonly string[]): boolean { // L340\nexport function isCustomizationItemAllowed(opts: { // L351\nexport function matchesPathGlobs(candidatePaths: readonly string[], globs: readonly string[]): boolean { // L380\nexport function extractCandidatePathsFromText(...texts: ReadonlyArray<string | undefined>): string[] { // L411\n```",
+      "lines": 434,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/customizations/skills-loader.ts": {
+      "mtimeMs": 1796529355650.8699,
+      "size": 5757,
+      "ext": ".ts",
+      "exports": [
+        "loadSkills",
+        "readResolvedSkillFile"
+      ],
+      "imports": [
+        "node:fs",
+        "node:path",
+        "../projection/cards.js",
+        "../projection/prompts.js",
+        "./types.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "loadSkills",
+        "readResolvedSkillFile"
+      ],
+      "skeleton": "### 📄 `packages/core/src/customizations/skills-loader.ts`\n```ts\nexport function loadSkills(params: { // L53\nexport function readResolvedSkillFile( // L118\n```",
+      "lines": 155,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/customizations/types.ts": {
+      "mtimeMs": 1796529291159.5862,
+      "size": 3316,
+      "ext": ".ts",
+      "exports": [
+        "CustomizationScope",
+        "CustomizationRole",
+        "HookEventName",
+        "HookSourceFormat",
+        "ResolvedRuleFile",
+        "ResolvedSkill",
+        "ResolvedMcpToolSummary",
+        "ResolvedMcpServer",
+        "ResolvedHookHandler",
+        "ResolvedHookGroup",
+        "ExecutionPruningHints",
+        "ResolvedWorkspaceCustomizations",
+        "ResolveCustomizationsOptions"
+      ],
+      "imports": [
+        "../policy/policy.js",
+        "../projection/prompts.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "CustomizationScope",
+        "CustomizationRole",
+        "HookEventName",
+        "HookSourceFormat",
+        "ResolvedRuleFile",
+        "ResolvedSkill",
+        "ResolvedMcpToolSummary",
+        "ResolvedMcpServer",
+        "ResolvedHookHandler",
+        "ResolvedHookGroup",
+        "ExecutionPruningHints",
+        "ResolvedWorkspaceCustomizations",
+        "ResolveCustomizationsOptions"
+      ],
+      "skeleton": "### 📄 `packages/core/src/customizations/types.ts`\n```ts\nexport type CustomizationScope = 'global' | 'project' // L5\nexport type CustomizationRole = 'orchestrator' | 'worker' // L6\nexport type HookEventName = 'SessionStart' | 'PreToolUse' | 'PostToolUse' | 'Stop' // L7\nexport type HookSourceFormat = 'superagent' | 'antigravity' | 'claude' // L8\nexport interface ResolvedRuleFile { // L10\nexport interface ResolvedSkill { // L23\nexport interface ResolvedMcpToolSummary { // L33\nexport interface ResolvedMcpServer { // L38\nexport interface ResolvedHookHandler { // L55\nexport interface ResolvedHookGroup { // L65\nexport interface ExecutionPruningHints { // L75\nexport interface ResolvedWorkspaceCustomizations { // L81\nexport interface ResolveCustomizationsOptions { // L95\n```",
+      "lines": 103,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/domain/assignments.ts": {
-      "mtimeMs": 1794844857100.284,
-      "size": 6335,
+      "mtimeMs": 1796523700355.077,
+      "size": 6454,
       "ext": ".ts",
       "exports": [
         "WorkerReport",
@@ -211,8 +442,8 @@
       "dependents": []
     },
     "packages/core/src/domain/engine.ts": {
-      "mtimeMs": 1795535538478.699,
-      "size": 6882,
+      "mtimeMs": 1796523700357.071,
+      "size": 7136,
       "ext": ".ts",
       "exports": [
         "Engine",
@@ -243,14 +474,14 @@
         "EngineForSettings",
         "EngineForExecutor"
       ],
-      "skeleton": "### 📄 `packages/core/src/domain/engine.ts`\n```ts\nexport class Engine { // L19\nexport type EngineForSources = Pick<Engine, 'receive' | 'bindThread' | 'threadClosed'> // L129\nexport type EngineForMainSession = Pick<Engine, 'candidate' | 'candidateDelivered' | 'decide' | 'attach' | 'reply' | 'requestStatus' | 'note'> // L130\nexport type EngineForPeople = Pick<Engine, 'stopTicket' | 'retryTicket' | 'reevaluate' | 'unsubscribe' | 'dismiss'> // L131\nexport type EngineForSettings = Pick<Engine, 'policyChanged'> // L132\nexport type EngineForExecutor = Pick<Engine, 'assignmentStarted' | 'inputsDelivered' | 'inputsRead' | 'turnEnded' | 'deliveryFailed' // L133\n```",
-      "lines": 135,
+      "skeleton": "### 📄 `packages/core/src/domain/engine.ts`\n```ts\nexport class Engine { // L20\nexport type EngineForSources = Pick<Engine, 'receive' | 'bindThread' | 'threadClosed'> // L130\nexport type EngineForMainSession = Pick<Engine, 'candidate' | 'candidateDelivered' | 'decide' | 'attach' | 'reply' | 'requestStatus' | 'note'> // L131\nexport type EngineForPeople = Pick<Engine, 'stopTicket' | 'retryTicket' | 'reevaluate' | 'unsubscribe' | 'dismiss'> // L132\nexport type EngineForSettings = Pick<Engine, 'policyChanged'> // L133\nexport type EngineForExecutor = Pick<Engine, 'assignmentStarted' | 'inputsDelivered' | 'inputsRead' | 'turnEnded' | 'deliveryFailed' // L134\n```",
+      "lines": 136,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/domain/errors.ts": {
-      "mtimeMs": 1794844758232.775,
-      "size": 5419,
+      "mtimeMs": 1796523700358.0786,
+      "size": 5477,
       "ext": ".ts",
       "exports": [
         "USER_ERRORS",
@@ -270,8 +501,8 @@
       "dependents": []
     },
     "packages/core/src/domain/evals.ts": {
-      "mtimeMs": 1794844849806.7124,
-      "size": 15949,
+      "mtimeMs": 1796523700359.0715,
+      "size": 16425,
       "ext": ".ts",
       "exports": [
         "Outcome",
@@ -294,13 +525,79 @@
         "Evals"
       ],
       "skeleton": "### 📄 `packages/core/src/domain/evals.ts`\n```ts\nexport type Outcome = AssessmentOutcome & { evalId?: string } // L11\ninterface Finished { kind: DecisionKind; reason: Reason[]; audit?: Record<string, unknown>; ticketId?: string; mandate?: Mandate } // L12\nexport class Evals extends EnginePart { // L17\n```",
-      "lines": 289,
+      "lines": 292,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/domain/gates.ts": {
+      "mtimeMs": 1796523700360.07,
+      "size": 11775,
+      "ext": ".ts",
+      "exports": [
+        "GateDecisionSchema",
+        "GateDecision",
+        "GateFindingSchema",
+        "GateFinding",
+        "StageGateResultSchema",
+        "StageGateResult",
+        "StageId",
+        "StageNodeSpec",
+        "SINGLE_STAGE_SPEC",
+        "CODING_STAGE_PIPELINE",
+        "StageHistoryEntry",
+        "ZhifangsiStageHints",
+        "TicketStageState",
+        "AppliedGateAction",
+        "DEFAULT_MICRO_DIFF_MAX_LINES",
+        "WorkspaceDiffStats",
+        "AdaptiveGateContext",
+        "AdaptiveFastTrackDecision",
+        "shouldUseMultiStagePipeline",
+        "evaluateAdaptiveFastTrack",
+        "getStageSpec",
+        "applyGateDecision",
+        "buildGateInstructionBlock",
+        "buildMissingGateRetryPrompt"
+      ],
+      "imports": [
+        "zod",
+        "./model.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "GateDecisionSchema",
+        "GateDecision",
+        "GateFindingSchema",
+        "GateFinding",
+        "StageGateResultSchema",
+        "StageGateResult",
+        "StageId",
+        "StageNodeSpec",
+        "SINGLE_STAGE_SPEC",
+        "CODING_STAGE_PIPELINE",
+        "StageHistoryEntry",
+        "ZhifangsiStageHints",
+        "TicketStageState",
+        "AppliedGateAction",
+        "DEFAULT_MICRO_DIFF_MAX_LINES",
+        "WorkspaceDiffStats",
+        "AdaptiveGateContext",
+        "AdaptiveFastTrackDecision",
+        "shouldUseMultiStagePipeline",
+        "evaluateAdaptiveFastTrack",
+        "getStageSpec",
+        "applyGateDecision",
+        "buildGateInstructionBlock",
+        "buildMissingGateRetryPrompt"
+      ],
+      "skeleton": "### 📄 `packages/core/src/domain/gates.ts`\n```ts\nexport const GateDecisionSchema = z.enum(['pass', 'rework', 'human', 'fail']) // L8\nexport type GateDecision = z.infer<typeof GateDecisionSchema> // L9\nexport const GateFindingSchema = z.object({ // L11\nexport type GateFinding = z.infer<typeof GateFindingSchema> // L18\nexport const StageGateResultSchema = z.object({ // L20\nexport type StageGateResult = z.infer<typeof StageGateResultSchema> // L37\nexport type StageId = 'single' | 'implement' | 'review' | 'verify' // L39\nexport interface StageNodeSpec { // L41\nexport const SINGLE_STAGE_SPEC: StageNodeSpec = { // L50\nexport const CODING_STAGE_PIPELINE: Readonly<Record<Exclude<StageId, 'single'>, StageNodeSpec>> = { // L58\nexport interface StageHistoryEntry { // L84\nexport interface ZhifangsiStageHints { // L92\nexport interface TicketStageState { // L98\nexport type AppliedGateAction = // L110\nexport const DEFAULT_MICRO_DIFF_MAX_LINES = 12 // L117\nexport interface WorkspaceDiffStats { // L122\nexport interface AdaptiveGateContext { // L128\nexport interface AdaptiveFastTrackDecision { // L138\nexport function shouldUseMultiStagePipeline( // L144\nexport function evaluateAdaptiveFastTrack(ctx: AdaptiveGateContext): AdaptiveFastTrackDecision { // L157\nexport function getStageSpec(pipeline: 'single' | 'coding-3stage', stageId: StageId): StageNodeSpec { // L191\nexport function applyGateDecision( // L200\nexport function buildGateInstructionBlock(spec: StageNodeSpec): string { // L277\nexport function buildMissingGateRetryPrompt(spec: StageNodeSpec): string { // L292\n```",
+      "lines": 296,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/domain/ids.ts": {
-      "mtimeMs": 1794844755833.6736,
-      "size": 267,
+      "mtimeMs": 1796523700361.07,
+      "size": 273,
       "ext": ".ts",
       "exports": [
         "key"
@@ -318,21 +615,21 @@
       "dependents": []
     },
     "packages/core/src/domain/index.ts": {
-      "mtimeMs": 1794844866706.1338,
-      "size": 337,
+      "mtimeMs": 1796523700362.2466,
+      "size": 377,
       "ext": ".ts",
       "exports": [],
       "imports": [],
       "inherits": [],
       "symbols": [],
       "skeleton": null,
-      "lines": 13,
+      "lines": 14,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/domain/intake.ts": {
-      "mtimeMs": 1794844847600.4714,
-      "size": 2837,
+      "mtimeMs": 1796523700363.295,
+      "size": 3088,
       "ext": ".ts",
       "exports": [
         "ReceiveResult",
@@ -351,13 +648,13 @@
         "Intake"
       ],
       "skeleton": "### 📄 `packages/core/src/domain/intake.ts`\n```ts\nexport type ReceiveResult = 'stored' | 'duplicate' | 'filtered' // L8\nexport class Intake extends EnginePart { // L10\n```",
-      "lines": 59,
+      "lines": 62,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/domain/model.ts": {
-      "mtimeMs": 1795098707032.6018,
-      "size": 8821,
+      "mtimeMs": 1796529398839.143,
+      "size": 9238,
       "ext": ".ts",
       "exports": [
         "ActorRef",
@@ -374,6 +671,7 @@
         "followupOwners",
         "settled",
         "Strength",
+        "SpeakerAuthority",
         "AdmissionCell",
         "AcceptMode",
         "MandateBasis",
@@ -424,6 +722,7 @@
         "followupOwners",
         "settled",
         "Strength",
+        "SpeakerAuthority",
         "AdmissionCell",
         "AcceptMode",
         "Received",
@@ -456,14 +755,14 @@
         "readUntil",
         "waitsForPerson"
       ],
-      "skeleton": "### 📄 `packages/core/src/domain/model.ts`\n```ts\nexport interface ActorRef { source: string; id: string } // L4\nexport interface ThreadRef { source: string; id: string } // L5\nexport interface ChannelRef { source: string; thread: string; address: Record<string, string> } // L6\nexport type HarnessKind = 'dsh' | 'antigravity' | 'copilot' | 'qoder' | 'headless' | 'byom' // L8\nexport type ExecutionMode = 'headless' | 'native-ide' | 'remote-byom' // L9\nexport interface AssignmentRunner { // L11\nexport const threadKey = (ref: ThreadRef): string => `${ref.source}:${ref.id}` // L18\nexport function isoTime(value: string): string { // L20\nexport interface Trigger { // L25\nexport interface TriggerDisposition { // L39\nexport interface FollowupRecords { // L51\nexport function followupOwners(trigger: Pick<Trigger, 'id' | 'human' | 'threads'>, records: FollowupRecords): string[] { // L57\nexport const settled = (decision: Pick<Decision, 'kind' | 'reason'>): boolean => !['stop', 'unavailable'].includes(decision.kind) // L71\nexport type Strength = 'explicit' | 'inferred' // L74\nexport type AdmissionCell = 'listedUnaddressed' | 'unlistedAddressed' | 'unlistedUnaddressed' // L75\nexport type AcceptMode = 'off' | 'observe' | 'auto' // L76\ninterface Received { source?: string; scope?: Record<string, unknown>; row?: string } // L78\nexport type MandateBasis = Received & { sender?: string; rules?: string[] } & ( // L79\nexport interface Mandate { // L87\nexport interface Evaluation { // L95\nexport interface Thread { // L110\nexport type Text = string | { zh: string; en: string } // L124\nexport interface ThreadFact { label?: Text; value: Text; problem?: true } // L125\nexport type ThreadFacts = Record<string, ThreadFact> // L126\nexport type DecisionKind = 'ignore' | 'accept' | 'reopen' | 'stop' | 'unavailable' // L128\nexport interface Decision { // L129\nexport type AssignmentState = 'pending' | 'running' | 'ended' // L145\nexport type ReportState = 'progress' | 'waiting' | 'ready' | 'blocked' | 'failed' | 'dropped' // L146\nexport interface Assignment { // L147\nexport type TicketInput = // L160\nexport interface PolicyEffect { // L172\nexport type TicketEndBy = 'executor' | 'human' // L179\nexport type TicketOutcome = 'completed' | 'merged' | 'closed' | 'dropped' | 'stopped' // L180\nexport interface Attention { id: string; question: string; triggerId?: string } // L181\nexport interface Ticket { // L183\nexport interface Follow { thread: string; own: boolean; closed?: { at: string; outcome: 'merged' | 'closed' } } // L203\nexport interface Execution { // L204\nexport const liveTicket = (ticket: Pick<Ticket, 'ended'>): boolean => !ticket.ended // L212\nexport const ticketOutcome = (ticket: Pick<Ticket, 'ended'>): TicketOutcome | undefined => ticket.ended?.outcome // L213\nexport const runningAssignment = (ticket: Ticket): Assignment | undefined => ticket.assignments.find(assignment => assignment.state === 'running') // L214\nexport function reached(ticket: Ticket, trigger: Trigger, thread: (key: string) => Thread | undefined, context = true): boolean { // L216\nexport const latestAssignment = (ticket: Ticket): Assignment | undefined => ticket.assignments.at(-1) // L225\nexport const latestReport = (ticket: Pick<Ticket, 'assignments'>): Assignment['report'] => ticket.assignments.findLast(assignment => assignment.report)?.report // L226\nexport function readUntil(ticket: Pick<Ticket, 'assignments'>, progress = true): string { // L228\nexport function waitsForPerson(ticket: Ticket): boolean { // L233\n```",
-      "lines": 238,
+      "skeleton": "### 📄 `packages/core/src/domain/model.ts`\n```ts\nexport interface ActorRef { source: string; id: string } // L4\nexport interface ThreadRef { source: string; id: string } // L5\nexport interface ChannelRef { source: string; thread: string; address: Record<string, string> } // L6\nexport type HarnessKind = 'dsh' | 'antigravity' | 'copilot' | 'qoder' | 'headless' | 'byom' // L8\nexport type ExecutionMode = 'headless' | 'native-ide' | 'remote-byom' // L9\nexport interface AssignmentRunner { // L11\nexport const threadKey = (ref: ThreadRef): string => `${ref.source}:${ref.id}` // L18\nexport function isoTime(value: string): string { // L20\nexport interface Trigger { // L25\nexport interface TriggerDisposition { // L39\nexport interface FollowupRecords { // L51\nexport function followupOwners(trigger: Pick<Trigger, 'id' | 'human' | 'threads'>, records: FollowupRecords): string[] { // L57\nexport const settled = (decision: Pick<Decision, 'kind' | 'reason'>): boolean => !['stop', 'unavailable'].includes(decision.kind) // L71\nexport type Strength = 'explicit' | 'inferred' // L74\nexport type SpeakerAuthority = 'authorized' | 'readonly' // L75\nexport type AdmissionCell = 'listedUnaddressed' | 'unlistedAddressed' | 'unlistedUnaddressed' // L76\nexport type AcceptMode = 'off' | 'observe' | 'auto' // L77\ninterface Received { source?: string; scope?: Record<string, unknown>; row?: string } // L79\nexport type MandateBasis = Received & { sender?: string; rules?: string[] } & ( // L80\nexport interface Mandate { // L88\nexport interface Evaluation { // L96\nexport interface Thread { // L111\nexport type Text = string | { zh: string; en: string } // L125\nexport interface ThreadFact { label?: Text; value: Text; problem?: true } // L126\nexport type ThreadFacts = Record<string, ThreadFact> // L127\nexport type DecisionKind = 'ignore' | 'accept' | 'reopen' | 'stop' | 'unavailable' // L129\nexport interface Decision { // L130\nexport type AssignmentState = 'pending' | 'running' | 'ended' // L146\nexport type ReportState = 'progress' | 'waiting' | 'ready' | 'blocked' | 'failed' | 'dropped' // L147\nexport interface Assignment { // L148\nexport type TicketInput = // L161\nexport interface PolicyEffect { // L174\nexport type TicketEndBy = 'executor' | 'human' // L181\nexport type TicketOutcome = 'completed' | 'merged' | 'closed' | 'dropped' | 'stopped' // L182\nexport interface Attention { id: string; question: string; triggerId?: string } // L183\nexport interface Ticket { // L185\nexport interface Follow { thread: string; own: boolean; closed?: { at: string; outcome: 'merged' | 'closed' } } // L205\nexport interface Execution { // L206\nexport const liveTicket = (ticket: Pick<Ticket, 'ended'>): boolean => !ticket.ended // L217\nexport const ticketOutcome = (ticket: Pick<Ticket, 'ended'>): TicketOutcome | undefined => ticket.ended?.outcome // L218\nexport const runningAssignment = (ticket: Ticket): Assignment | undefined => ticket.assignments.find(assignment => assignment.state === 'running') // L219\nexport function reached(ticket: Ticket, trigger: Trigger, thread: (key: string) => Thread | undefined, context = true): boolean { // L221\nexport const latestAssignment = (ticket: Ticket): Assignment | undefined => ticket.assignments.at(-1) // L230\nexport const latestReport = (ticket: Pick<Ticket, 'assignments'>): Assignment['report'] => ticket.assignments.findLast(assignment => assignment.report)?.report // L231\nexport function readUntil(ticket: Pick<Ticket, 'assignments'>, progress = true): string { // L233\nexport function waitsForPerson(ticket: Ticket): boolean { // L238\n```",
+      "lines": 243,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/domain/part.ts": {
-      "mtimeMs": 1794844844952.654,
-      "size": 3486,
+      "mtimeMs": 1796523700365.2876,
+      "size": 3554,
       "ext": ".ts",
       "exports": [
         "EngineOptions"
@@ -484,8 +783,8 @@
       "dependents": []
     },
     "packages/core/src/domain/ports.ts": {
-      "mtimeMs": 1795802912971.3494,
-      "size": 4591,
+      "mtimeMs": 1796529398844.1472,
+      "size": 5992,
       "ext": ".ts",
       "exports": [
         "GateResult",
@@ -502,6 +801,9 @@
         "TranscriptProvider",
         "JobLogSnapshot",
         "JobLogProvider",
+        "KnowledgeSearchHit",
+        "KnowledgeEntryPage",
+        "KnowledgeProvider",
         "DomainEvents",
         "DomainEvent",
         "Repositories"
@@ -525,18 +827,21 @@
         "TranscriptProvider",
         "JobLogSnapshot",
         "JobLogProvider",
+        "KnowledgeSearchHit",
+        "KnowledgeEntryPage",
+        "KnowledgeProvider",
         "DomainEvents",
         "DomainEvent",
         "Repositories"
       ],
-      "skeleton": "### 📄 `packages/core/src/domain/ports.ts`\n```ts\nexport type GateResult = { admissible: false; reason: string } | { admissible: true; strength: Strength; basis: MandateBasis } // L6\nexport type ScopeResult = { listened: true; observed: boolean; row?: string } | { listened: false; reason: string } // L7\nexport interface SourceScope { // L9\nexport interface Policy { // L13\nexport interface Candidate { // L22\nexport type AssessmentOutcome = // L31\nexport interface Assessor { // L38\nexport interface Executor { // L43\nexport interface OutboundMessage { id: string; channel: ChannelRef; text: string; kind: 'acknowledgement' | 'reply' | 'notice'; ticketId?: string } // L49\nexport type ReplyStatus = 'pending' | 'sent' | 'dropped' // L50\nexport interface Outbox { // L52\nexport interface TranscriptProvider { // L58\nexport interface JobLogSnapshot { // L62\nexport interface JobLogProvider { // L73\nexport interface DomainEvents { // L78\nexport type DomainEvent = { [K in keyof DomainEvents]: { type: K; at: string; data: DomainEvents[K] } }[keyof DomainEvents] // L94\nexport interface Repositories { // L96\n```",
-      "lines": 123,
+      "skeleton": "### 📄 `packages/core/src/domain/ports.ts`\n```ts\nexport type GateResult = { admissible: false; reason: string } | { admissible: true; strength: Strength; basis: MandateBasis } // L6\nexport type ScopeResult = { listened: true; observed: boolean; row?: string } | { listened: false; reason: string } // L7\nexport interface SourceScope { // L9\nexport interface Policy { // L13\nexport interface Candidate { // L23\nexport type AssessmentOutcome = // L32\nexport interface Assessor { // L40\nexport interface Executor { // L45\nexport interface OutboundMessage { // L51\nexport type ReplyStatus = 'pending' | 'sent' | 'dropped' | 'reply_unknown' | 'reply_failed' // L60\nexport interface Outbox { // L62\nexport interface TranscriptProvider { // L68\nexport interface JobLogSnapshot { // L72\nexport interface JobLogProvider { // L83\nexport interface KnowledgeSearchHit { // L88\nexport interface KnowledgeEntryPage { // L98\nexport interface KnowledgeProvider { // L114\nexport interface DomainEvents { // L126\nexport type DomainEvent = { [K in keyof DomainEvents]: { type: K; at: string; data: DomainEvents[K] } }[keyof DomainEvents] // L142\nexport interface Repositories { // L144\n```",
+      "lines": 171,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/domain/reasons.ts": {
-      "mtimeMs": 1794844760593.0132,
-      "size": 1950,
+      "mtimeMs": 1796523700367.253,
+      "size": 1985,
       "ext": ".ts",
       "exports": [
         "REASONS",
@@ -560,8 +865,8 @@
       "dependents": []
     },
     "packages/core/src/domain/replies.ts": {
-      "mtimeMs": 1794844859974.0337,
-      "size": 4486,
+      "mtimeMs": 1796523700368.2524,
+      "size": 4557,
       "ext": ".ts",
       "exports": [
         "ReplyRequest",
@@ -588,8 +893,8 @@
       "dependents": []
     },
     "packages/core/src/domain/stage.ts": {
-      "mtimeMs": 1794844769143.2102,
-      "size": 1200,
+      "mtimeMs": 1796523700369.2563,
+      "size": 1222,
       "ext": ".ts",
       "exports": [
         "TicketStage",
@@ -611,11 +916,12 @@
       "dependents": []
     },
     "packages/core/src/domain/tickets.ts": {
-      "mtimeMs": 1794844853570.3801,
-      "size": 17979,
+      "mtimeMs": 1796523700370.259,
+      "size": 19160,
       "ext": ".ts",
       "exports": [
         "automatic",
+        "RetryTicketOptions",
         "Tickets"
       ],
       "imports": [
@@ -631,55 +937,165 @@
       "inherits": [],
       "symbols": [
         "automatic",
+        "RetryTicketOptions",
         "Tickets"
       ],
-      "skeleton": "### 📄 `packages/core/src/domain/tickets.ts`\n```ts\nexport const automatic = (input: TicketInput | undefined): boolean => input?.kind === 'note' || (input?.kind === 'trigger' && !input.human) // L12\nexport class Tickets extends EnginePart { // L17\n```",
-      "lines": 320,
+      "skeleton": "### 📄 `packages/core/src/domain/tickets.ts`\n```ts\nexport const automatic = (input: TicketInput | undefined): boolean => input?.kind === 'note' || (input?.kind === 'trigger' && !input.human) // L12\nexport interface RetryTicketOptions { // L18\nexport class Tickets extends EnginePart { // L24\n```",
+      "lines": 336,
       "dependencies": [],
       "dependents": []
     },
-    "packages/core/src/index.ts": {
-      "mtimeMs": 1795097489735.4092,
-      "size": 305,
+    "packages/core/src/evolution/index.ts": {
+      "mtimeMs": 1796523700372.2605,
+      "size": 26,
       "ext": ".ts",
       "exports": [],
       "imports": [],
       "inherits": [],
       "symbols": [],
       "skeleton": null,
-      "lines": 10,
+      "lines": 2,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/evolution/rsi.ts": {
+      "mtimeMs": 1796744247469.6453,
+      "size": 23582,
+      "ext": ".ts",
+      "exports": [
+        "DEFAULT_MAX_CANDIDATE_BYTES",
+        "EvoEvidence",
+        "EvoChangePoint",
+        "EvoChangeReview",
+        "EvoCandidate",
+        "buildImproverPrompts",
+        "repairJsonStrings",
+        "parseEvoCandidate",
+        "verifyCandidateReview",
+        "StaticCheckResult",
+        "staticCheckCandidate",
+        "PromptCanaryStats",
+        "PromptCanaryState",
+        "CanaryRecommendation",
+        "CanaryGroupMetrics",
+        "CanaryEvaluation",
+        "PromptCanaryManager"
+      ],
+      "imports": [
+        "node:crypto",
+        "../infra/kv.js",
+        "../projection/prompts.js",
+        "../storage/store.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "DEFAULT_MAX_CANDIDATE_BYTES",
+        "EvoEvidence",
+        "EvoChangePoint",
+        "EvoChangeReview",
+        "EvoCandidate",
+        "buildImproverPrompts",
+        "repairJsonStrings",
+        "parseEvoCandidate",
+        "verifyCandidateReview",
+        "StaticCheckResult",
+        "staticCheckCandidate",
+        "PromptCanaryStats",
+        "PromptCanaryState",
+        "CanaryRecommendation",
+        "CanaryGroupMetrics",
+        "CanaryEvaluation",
+        "PromptCanaryManager"
+      ],
+      "skeleton": "### 📄 `packages/core/src/evolution/rsi.ts`\n```ts\nexport const DEFAULT_MAX_CANDIDATE_BYTES = 128 * 1024 // L15\nexport interface EvoEvidence { // L20\nexport interface EvoChangePoint { // L27\nexport interface EvoChangeReview { // L35\nexport interface EvoCandidate { // L41\nexport function buildImproverPrompts(params: { // L54\nexport function repairJsonStrings(body: string): string { // L105\nexport function parseEvoCandidate(raw: string): EvoCandidate { // L160\nexport function verifyCandidateReview( // L189\nexport interface StaticCheckResult { // L226\nexport function staticCheckCandidate( // L235\nexport interface PromptCanaryStats { // L272\nexport interface PromptCanaryState { // L287\nexport type CanaryRecommendation = 'none' | 'insufficient_data' | 'promote' | 'rollback' | 'hold' // L295\nexport interface CanaryGroupMetrics { // L297\nexport interface CanaryEvaluation { // L308\nexport class PromptCanaryManager { // L355\n```",
+      "lines": 585,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/index.ts": {
+      "mtimeMs": 1796744247482.614,
+      "size": 517,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 15,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/infra/arg-validation.ts": {
+      "mtimeMs": 1796744214267.5376,
+      "size": 1828,
+      "ext": ".ts",
+      "exports": [
+        "withValidationExample",
+        "parseMaybeJsonArray",
+        "coerceTopLevelJsonArrays"
+      ],
+      "imports": [],
+      "inherits": [],
+      "symbols": [
+        "withValidationExample",
+        "parseMaybeJsonArray",
+        "coerceTopLevelJsonArrays"
+      ],
+      "skeleton": "### 📄 `packages/core/src/infra/arg-validation.ts`\n```ts\nexport function withValidationExample(message: string, minimalExample: string): string { // L4\nexport function parseMaybeJsonArray<T = unknown>( // L12\nexport function coerceTopLevelJsonArrays( // L40\n```",
+      "lines": 55,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/infra/bridges.ts": {
-      "mtimeMs": 1795615329473.5078,
-      "size": 2919,
+      "mtimeMs": 1796744247464.6536,
+      "size": 32916,
       "ext": ".ts",
       "exports": [
+        "BridgeDetection",
         "EcosystemBridgeStatus",
         "detectEcosystemBridges",
-        "buildWorkerBridgeGuidance"
+        "buildWorkerBridgeGuidance",
+        "ZhifangsiRepoCard",
+        "loadZhifangsiRepoCards",
+        "enrichWorkspacesWithZhifangsi",
+        "SanshengResourceSnapshot",
+        "readSanshengResource",
+        "buildSanshengBizBriefForWorkspace",
+        "SanshengAnchorDiffAudit",
+        "auditWorktreeBizAnchorDiff"
       ],
       "imports": [
+        "node:child_process",
         "node:fs",
         "node:os",
         "node:path",
+        "../domain/gates.js",
         "../policy/policy.js"
       ],
       "inherits": [],
       "symbols": [
+        "BridgeDetection",
         "EcosystemBridgeStatus",
         "detectEcosystemBridges",
-        "buildWorkerBridgeGuidance"
+        "buildWorkerBridgeGuidance",
+        "ZhifangsiRepoCard",
+        "loadZhifangsiRepoCards",
+        "enrichWorkspacesWithZhifangsi",
+        "SanshengResourceSnapshot",
+        "readSanshengResource",
+        "BizContextIndexLite",
+        "buildSanshengBizBriefForWorkspace",
+        "SanshengAnchorDiffAudit",
+        "auditWorktreeBizAnchorDiff"
       ],
-      "skeleton": "### 📄 `packages/core/src/infra/bridges.ts`\n```ts\nexport interface EcosystemBridgeStatus { // L7\nexport function detectEcosystemBridges( // L13\nexport function buildWorkerBridgeGuidance(status: EcosystemBridgeStatus): string { // L41\n```",
-      "lines": 56,
+      "skeleton": "### 📄 `packages/core/src/infra/bridges.ts`\n```ts\nexport interface BridgeDetection { // L9\nexport interface EcosystemBridgeStatus { // L17\nexport function detectEcosystemBridges( // L239\nexport function buildWorkerBridgeGuidance( // L342\nexport interface ZhifangsiRepoCard { // L364\nexport function loadZhifangsiRepoCards( // L377\nexport function enrichWorkspacesWithZhifangsi<T extends { path: string }>( // L410\nexport interface SanshengResourceSnapshot { // L434\nexport function readSanshengResource(workspaceDir: string, rawId: string): SanshengResourceSnapshot | undefined { // L478\ninterface BizContextIndexLite { // L593\nexport function buildSanshengBizBriefForWorkspace( // L602\nexport interface SanshengAnchorDiffAudit { // L658\nexport function auditWorktreeBizAnchorDiff( // L704\n```",
+      "lines": 815,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/infra/cache.ts": {
-      "mtimeMs": 1794844947861.4077,
-      "size": 827,
+      "mtimeMs": 1796523700378.257,
+      "size": 854,
       "ext": ".ts",
       "exports": [
         "TextCache"
@@ -695,8 +1111,8 @@
       "dependents": []
     },
     "packages/core/src/infra/health.ts": {
-      "mtimeMs": 1794844945989.0913,
-      "size": 1786,
+      "mtimeMs": 1796523700379.255,
+      "size": 1840,
       "ext": ".ts",
       "exports": [
         "HEALTH_TEXT",
@@ -724,8 +1140,8 @@
       "dependents": []
     },
     "packages/core/src/infra/kv.ts": {
-      "mtimeMs": 1794844949377.8457,
-      "size": 2407,
+      "mtimeMs": 1796523700380.2551,
+      "size": 3306,
       "ext": ".ts",
       "exports": [
         "Key",
@@ -744,19 +1160,51 @@
         "KV"
       ],
       "skeleton": "### 📄 `packages/core/src/infra/kv.ts`\n```ts\nexport type Key<V> = string & { readonly __value?: V } // L2\nexport type Family<V, A extends unknown[]> = ((...name: A) => Key<V>) & { readonly prefix: string } // L3\nexport const record = <V>(key: string) => key as Key<V> // L5\nexport function family<V, A extends unknown[] = [string]>(prefix: string, format = (...name: A) => name.join(':')): Family<V, A> { // L6\nexport const KV = { // L10\n```",
-      "lines": 49,
+      "lines": 66,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/infra/output-filter.ts": {
+      "mtimeMs": 1796744214263.9092,
+      "size": 11029,
+      "ext": ".ts",
+      "exports": [
+        "stripAnsi",
+        "normalizeTerminalOutput",
+        "filterHighSignalLogLines",
+        "computeWaterFillBudgets",
+        "sliceUtf8Bytes",
+        "sliceUtf8BytesTail",
+        "truncateHeadTailWithByteNotice",
+        "formatCompactPassLine"
+      ],
+      "imports": [],
+      "inherits": [],
+      "symbols": [
+        "stripAnsi",
+        "normalizeTerminalOutput",
+        "filterHighSignalLogLines",
+        "computeWaterFillBudgets",
+        "sliceUtf8Bytes",
+        "sliceUtf8BytesTail",
+        "truncateHeadTailWithByteNotice",
+        "formatCompactPassLine"
+      ],
+      "skeleton": "### 📄 `packages/core/src/infra/output-filter.ts`\n```ts\nexport function stripAnsi(text: string): string { // L26\nexport function normalizeTerminalOutput(text: string): string { // L34\nexport function filterHighSignalLogLines( // L104\nexport function computeWaterFillBudgets( // L161\nexport function sliceUtf8Bytes(text: string, maxBytes: number): string { // L188\nexport function sliceUtf8BytesTail(text: string, maxBytes: number): string { // L209\nexport function truncateHeadTailWithByteNotice( // L246\nexport function formatCompactPassLine(label: string, durationMs: number): string { // L302\n```",
+      "lines": 305,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/infra/text.ts": {
-      "mtimeMs": 1794844943660.8933,
-      "size": 1017,
+      "mtimeMs": 1796523700381.2559,
+      "size": 1651,
       "ext": ".ts",
       "exports": [
         "IM_WORDS",
         "NOTE_WORDS",
         "wordCount",
         "checkedImText",
+        "fitImText",
         "fill",
         "sameName",
         "escapeRegExp"
@@ -768,18 +1216,19 @@
         "NOTE_WORDS",
         "wordCount",
         "checkedImText",
+        "fitImText",
         "fill",
         "sameName",
         "escapeRegExp"
       ],
-      "skeleton": "### 📄 `packages/core/src/infra/text.ts`\n```ts\nexport const IM_WORDS = 100 // L3\nexport const NOTE_WORDS = 30 // L4\nexport function wordCount(text: string): number { // L6\nexport function checkedImText(text: string): string { // L12\nexport const fill = (template: string, values: Record<string, string>): string => // L20\nexport const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase() // L23\nexport const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') // L24\n```",
-      "lines": 25,
+      "skeleton": "### 📄 `packages/core/src/infra/text.ts`\n```ts\nexport const IM_WORDS = 100 // L3\nexport const NOTE_WORDS = 30 // L4\nexport function wordCount(text: string): number { // L6\nexport function checkedImText(text: string): string { // L12\nexport function fitImText(text: string, maxWords = IM_WORDS): string { // L21\nexport const fill = (template: string, values: Record<string, string>): string => // L37\nexport const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase() // L40\nexport const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') // L41\n```",
+      "lines": 42,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/policy/admission.ts": {
-      "mtimeMs": 1794844952719.1604,
-      "size": 784,
+      "mtimeMs": 1796523700382.256,
+      "size": 801,
       "ext": ".ts",
       "exports": [
         "Admission",
@@ -803,8 +1252,8 @@
       "dependents": []
     },
     "packages/core/src/policy/index.ts": {
-      "mtimeMs": 1794844961379.0303,
-      "size": 114,
+      "mtimeMs": 1796523700384.7654,
+      "size": 118,
       "ext": ".ts",
       "exports": [],
       "imports": [],
@@ -816,8 +1265,8 @@
       "dependents": []
     },
     "packages/core/src/policy/limits.ts": {
-      "mtimeMs": 1794844951243.4634,
-      "size": 415,
+      "mtimeMs": 1796523700385.7651,
+      "size": 426,
       "ext": ".ts",
       "exports": [
         "LIMITS"
@@ -833,8 +1282,8 @@
       "dependents": []
     },
     "packages/core/src/policy/policy.ts": {
-      "mtimeMs": 1795535519406.6755,
-      "size": 18524,
+      "mtimeMs": 1796744247460.663,
+      "size": 22804,
       "ext": ".ts",
       "exports": [
         "WORKER_COMMANDS",
@@ -859,8 +1308,13 @@
         "SourcePolicy",
         "PolicyConfigSchema",
         "EvalConfigSchema",
+        "ChannelRefSchema",
+        "AttentionFallbackConfigSchema",
+        "AttentionFallbackConfig",
         "ExecutorConfigSchema",
         "BridgesConfigSchema",
+        "CustomizationsConfigSchema",
+        "CustomizationsConfig",
         "WorkspaceEntrySchema",
         "WorkspaceEntry",
         "SourceInstanceSchema",
@@ -874,6 +1328,7 @@
         "POLICY_REVISION",
         "policyVersion",
         "allowedSender",
+        "evaluateSpeakerAuthority",
         "listedBot",
         "anyoneAllowed",
         "policyEffects",
@@ -882,6 +1337,7 @@
       "imports": [
         "node:path",
         "zod",
+        "../customizations/rules-loader.js",
         "./admission.js",
         "./limits.js",
         "../domain/ids.js",
@@ -913,8 +1369,13 @@
         "SourcePolicy",
         "PolicyConfigSchema",
         "EvalConfigSchema",
+        "ChannelRefSchema",
+        "AttentionFallbackConfigSchema",
+        "AttentionFallbackConfig",
         "ExecutorConfigSchema",
         "BridgesConfigSchema",
+        "CustomizationsConfigSchema",
+        "CustomizationsConfig",
         "WorkspaceEntrySchema",
         "WorkspaceEntry",
         "SourceInstanceSchema",
@@ -928,19 +1389,20 @@
         "POLICY_REVISION",
         "policyVersion",
         "allowedSender",
+        "evaluateSpeakerAuthority",
         "listedBot",
         "anyoneAllowed",
         "policyEffects",
         "settingsPolicy"
       ],
-      "skeleton": "### 📄 `packages/core/src/policy/policy.ts`\n```ts\nexport const WORKER_COMMANDS: readonly string[] = ['gh', 'git', 'lark-cli', 'dsh'] // L11\nexport const RuleIdSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/) // L13\nexport const RuleMatchSchema = z.object({ rule_id: RuleIdSchema, reason: z.string().trim().min(1).max(500) }).strict() // L14\nexport type RuleMatch = z.infer<typeof RuleMatchSchema> // L15\nexport const RuleAssessmentSchema = RuleMatchSchema.extend({ matched: z.boolean() }).strict() // L16\nexport type RuleAssessment = z.infer<typeof RuleAssessmentSchema> // L17\nexport const AdmissionDirectionSchema = z.object({ // L19\nexport type AdmissionDirection = z.infer<typeof AdmissionDirectionSchema> // L25\nexport function directionAllowed(value: unknown): value is AdmissionDirection { // L27\nexport interface Assessment { // L32\nexport function assessmentOutcome(assessment: Assessment, settings: Pick<Settings, 'policy' | 'eval'>, strength: Strength): AssessmentOutcome { // L44\nexport const RuleSchema = z.object({ // L76\nexport type Rule = z.infer<typeof RuleSchema> // L82\nexport const RoleModelSchema = z.object({ // L84\nexport type RoleModel = z.infer<typeof RoleModelSchema> // L91\nexport const AllowedSchema = z.object({ id: z.string().trim().min(1).max(200), name: z.string().trim().max(100).optional() }).strict() // L93\nexport const AdmissionRowSchema: z.ZodType<AdmissionRow> = z.object({ // L95\nexport const AdmissionTableSchema = z.record(z.string(), AdmissionRowSchema) // L100\nexport const SourcePolicySchema = z.object({ allowed: z.array(AllowedSchema).default([]), admission: AdmissionTableSchema.default({}) }).catchall(z.unknown()) // L101\nexport type SourcePolicy = z.infer<typeof SourcePolicySchema> // L102\nexport const PolicyConfigSchema = z.object({ // L104\nexport const EvalConfigSchema = z.object({ // L109\nexport const ExecutorConfigSchema = z.object({ // L119\nexport const BridgesConfigSchema = z.object({ // L135\nexport const WorkspaceEntrySchema = z.object({ // L141\nexport type WorkspaceEntry = z.infer<typeof WorkspaceEntrySchema> // L147\nexport const SourceInstanceSchema = z.object({ enabled: z.boolean().default(true), config: z.record(z.string(), z.unknown()).default({}) }).strict() // L149\nexport const SettingsSchema = z.object({ // L151\nexport type Settings = z.infer<typeof SettingsSchema> // L161\nexport type SettingsBlock = 'policy' | 'eval' | 'executor' | 'bridges' | 'workspaces' | `source:${string}` // L162\nexport type SettingsSave = SettingsBlock | 'pause' // L163\nexport type SettingsOrigin = 'panel' | 'tool' | 'sync' // L164\nexport function normalizePathKey(p: string): string { // L166\nexport function resolveWorkspacePath( // L171\nexport const POLICY_REVISION = 'mandate-v3' // L193\nexport function policyVersion(settings: Settings): string { // L195\nexport function allowedSender(settings: Settings, actor: ActorRef): z.infer<typeof AllowedSchema> | undefined { // L199\nexport function listedBot(settings: Settings, actor: ActorRef): z.infer<typeof AllowedSchema> | undefined { // L203\nexport const anyoneAllowed = (settings: Settings): boolean => Object.values(settings.policy.sources).some(part => part.allowed.length > 0) // L208\nexport function policyEffects(tickets: readonly Ticket[], old: Settings, now: Settings, scope: (settings: Settings) => SourceScope): // L224\nexport function settingsPolicy(settings: Settings, sources: SourceScope): Policy { // L246\n```",
-      "lines": 310,
+      "skeleton": "### 📄 `packages/core/src/policy/policy.ts`\n```ts\nexport const WORKER_COMMANDS: readonly string[] = ['gh', 'git', 'lark-cli', 'dsh'] // L12\nexport const RuleIdSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/) // L14\nexport const RuleMatchSchema = z.object({ rule_id: RuleIdSchema, reason: z.string().trim().min(1).max(500) }).strict() // L15\nexport type RuleMatch = z.infer<typeof RuleMatchSchema> // L16\nexport const RuleAssessmentSchema = RuleMatchSchema.extend({ matched: z.boolean() }).strict() // L17\nexport type RuleAssessment = z.infer<typeof RuleAssessmentSchema> // L18\nexport const AdmissionDirectionSchema = z.object({ // L20\nexport type AdmissionDirection = z.infer<typeof AdmissionDirectionSchema> // L26\nexport function directionAllowed(value: unknown): value is AdmissionDirection { // L28\nexport interface Assessment { // L33\nexport function assessmentOutcome( // L45\nexport const RuleSchema = z.object({ // L83\nexport type Rule = z.infer<typeof RuleSchema> // L89\nexport const RoleModelSchema = z.object({ // L91\nexport type RoleModel = z.infer<typeof RoleModelSchema> // L98\nexport const AllowedSchema = z.object({ // L100\nexport const AdmissionRowSchema: z.ZodType<AdmissionRow> = z.object({ // L107\nexport const AdmissionTableSchema = z.record(z.string(), AdmissionRowSchema) // L112\nexport const SourcePolicySchema = z.object({ allowed: z.array(AllowedSchema).default([]), admission: AdmissionTableSchema.default({}) }).catchall(z.unknown()) // L113\nexport type SourcePolicy = z.infer<typeof SourcePolicySchema> // L114\nexport const PolicyConfigSchema = z.object({ // L116\nexport const EvalConfigSchema = z.object({ // L121\nexport const ChannelRefSchema = z.object({ // L131\nexport const AttentionFallbackConfigSchema = z.object({ // L137\nexport type AttentionFallbackConfig = z.infer<typeof AttentionFallbackConfigSchema> // L142\nexport const ExecutorConfigSchema = z.object({ // L144\nexport const BridgesConfigSchema = z.object({ // L168\nexport const CustomizationsConfigSchema = z.object({ // L175\nexport type CustomizationsConfig = z.infer<typeof CustomizationsConfigSchema> // L191\nexport const WorkspaceEntrySchema = z.object({ // L193\nexport type WorkspaceEntry = z.infer<typeof WorkspaceEntrySchema> // L199\nexport const SourceInstanceSchema = z.object({ enabled: z.boolean().default(true), config: z.record(z.string(), z.unknown()).default({}) }).strict() // L201\nexport const SettingsSchema = z.object({ // L203\nexport type Settings = z.infer<typeof SettingsSchema> // L214\nexport type SettingsBlock = 'policy' | 'eval' | 'executor' | 'bridges' | 'workspaces' | 'customizations' | `source:${string}` // L215\nexport type SettingsSave = SettingsBlock | 'pause' // L216\nexport type SettingsOrigin = 'panel' | 'tool' | 'sync' // L217\nexport function normalizePathKey(p: string): string { // L219\nexport function resolveWorkspacePath( // L224\nexport const POLICY_REVISION = 'mandate-v3' // L246\nexport function policyVersion(settings: Settings): string { // L248\nexport function allowedSender(settings: Settings, actor: ActorRef): z.infer<typeof AllowedSchema> | undefined { // L252\nexport function evaluateSpeakerAuthority(settings: Settings, actor: ActorRef, row?: string): SpeakerAuthority { // L257\nexport function listedBot(settings: Settings, actor: ActorRef): z.infer<typeof AllowedSchema> | undefined { // L266\nexport const anyoneAllowed = (settings: Settings): boolean => Object.values(settings.policy.sources).some(part => part.allowed.length > 0) // L271\nexport function policyEffects(tickets: readonly Ticket[], old: Settings, now: Settings, scope: (settings: Settings) => SourceScope): // L287\nexport function settingsPolicy(settings: Settings, sources: SourceScope): Policy { // L309\n```",
+      "lines": 391,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/policy/setup.ts": {
-      "mtimeMs": 1794844955052.2085,
-      "size": 2450,
+      "mtimeMs": 1796523700387.765,
+      "size": 2487,
       "ext": ".ts",
       "exports": [
         "SetupPlace",
@@ -965,9 +1427,40 @@
       "dependencies": [],
       "dependents": []
     },
+    "packages/core/src/projection/benchmark.ts": {
+      "mtimeMs": 1796744214270.0732,
+      "size": 11652,
+      "ext": ".ts",
+      "exports": [
+        "TokenUsageSample",
+        "TranscriptStepTelemetry",
+        "TicketTranscriptInput",
+        "BenchmarkReport",
+        "extractUsageFromOpenAIResponse",
+        "computeEquivalentTokens",
+        "countLogicalOpsForToolCall",
+        "aggregateBenchmarkMetrics"
+      ],
+      "imports": [],
+      "inherits": [],
+      "symbols": [
+        "TokenUsageSample",
+        "TranscriptStepTelemetry",
+        "TicketTranscriptInput",
+        "BenchmarkReport",
+        "extractUsageFromOpenAIResponse",
+        "computeEquivalentTokens",
+        "countLogicalOpsForToolCall",
+        "aggregateBenchmarkMetrics"
+      ],
+      "skeleton": "### 📄 `packages/core/src/projection/benchmark.ts`\n```ts\nexport interface TokenUsageSample { // L3\nexport interface TranscriptStepTelemetry extends TokenUsageSample { // L9\nexport interface TicketTranscriptInput { // L16\nexport interface BenchmarkReport { // L27\nexport function extractUsageFromOpenAIResponse(usage: unknown): TokenUsageSample | undefined { // L64\nexport function computeEquivalentTokens(sample: TokenUsageSample): number { // L98\nexport function countLogicalOpsForToolCall(toolName: string, args: unknown): number { // L126\nexport function aggregateBenchmarkMetrics(inputs: readonly TicketTranscriptInput[]): BenchmarkReport { // L182\n```",
+      "lines": 310,
+      "dependencies": [],
+      "dependents": []
+    },
     "packages/core/src/projection/cards.ts": {
-      "mtimeMs": 1795802917399.7395,
-      "size": 8738,
+      "mtimeMs": 1796523700389.765,
+      "size": 8951,
       "ext": ".ts",
       "exports": [
         "TRIGGER_INLINE_CHARS",
@@ -1032,21 +1525,21 @@
       "dependents": []
     },
     "packages/core/src/projection/index.ts": {
-      "mtimeMs": 1794845156871.151,
-      "size": 116,
+      "mtimeMs": 1796744247478.6145,
+      "size": 230,
       "ext": ".ts",
       "exports": [],
       "imports": [],
       "inherits": [],
       "symbols": [],
       "skeleton": null,
-      "lines": 5,
+      "lines": 8,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/projection/notices.ts": {
-      "mtimeMs": 1795097268946.32,
-      "size": 5942,
+      "mtimeMs": 1796523700391.7654,
+      "size": 6058,
       "ext": ".ts",
       "exports": [
         "Notice",
@@ -1093,8 +1586,8 @@
       "dependents": []
     },
     "packages/core/src/projection/prompts.ts": {
-      "mtimeMs": 1794845146342.1472,
-      "size": 11303,
+      "mtimeMs": 1796744247474.646,
+      "size": 12290,
       "ext": ".ts",
       "exports": [
         "TEAM_SECTIONS",
@@ -1123,6 +1616,7 @@
         "../infra/kv.js",
         "../storage/store.js",
         "../storage/versions.js",
+        "../evolution/rsi.js",
         "./notices.js"
       ],
       "inherits": [],
@@ -1144,14 +1638,14 @@
         "PromptConflict",
         "Prompts"
       ],
-      "skeleton": "### 📄 `packages/core/src/projection/prompts.ts`\n```ts\nexport const TEAM_SECTIONS = ['communication', 'scope', 'delivery'] as const // L13\nexport type TeamSection = typeof TEAM_SECTIONS[number] // L14\nexport const SKILL_NAME = /^[a-z][a-z0-9-]*$/ // L21\nexport type PartKey = typeof PART_KEYS[number] // L28\nexport const PromptConfigSchema = z.object({ // L32\nexport type PromptConfig = z.infer<typeof PromptConfigSchema> // L40\nexport interface PromptVersion { // L41\nexport const defaultPrompts = (): PromptConfig => ({ ...DEFAULT_TEAM_SECTIONS, skills: {} }) // L55\ninterface BuiltInPart { roles: readonly Role[]; text: string; placeholders?: readonly string[] } // L89\nexport const builtInParts = (): Readonly<Record<PartKey, BuiltInPart>> => PARTS // L105\nexport const builtInBase = (text: string): string => key('prompt-built-in', text) // L106\nexport const builtInPart = (part: string): BuiltInPart | undefined => Object.hasOwn(PARTS, part) ? PARTS[part as PartKey] : undefined // L107\nexport function policySection(settings: Settings, config: PromptConfig = defaultPrompts()): { key: string; text: string } { // L115\nexport function composePrompt(role: Role, config: PromptConfig, settings: Settings, extraEnv: Record<string, string> = {}): string { // L122\nexport class PromptConflict extends Error {} // L137\nexport class Prompts { // L139\n```",
-      "lines": 194,
+      "skeleton": "### 📄 `packages/core/src/projection/prompts.ts`\n```ts\nexport const TEAM_SECTIONS = ['communication', 'scope', 'delivery'] as const // L14\nexport type TeamSection = typeof TEAM_SECTIONS[number] // L15\nexport const SKILL_NAME = /^[a-z][a-z0-9-]*$/ // L22\nexport type PartKey = typeof PART_KEYS[number] // L29\nexport const PromptConfigSchema = z.object({ // L33\nexport type PromptConfig = z.infer<typeof PromptConfigSchema> // L41\nexport interface PromptVersion { // L42\nexport const defaultPrompts = (): PromptConfig => ({ ...DEFAULT_TEAM_SECTIONS, skills: {} }) // L56\ninterface BuiltInPart { roles: readonly Role[]; text: string; placeholders?: readonly string[] } // L91\nexport const builtInParts = (): Readonly<Record<PartKey, BuiltInPart>> => PARTS // L107\nexport const builtInBase = (text: string): string => key('prompt-built-in', text) // L108\nexport const builtInPart = (part: string): BuiltInPart | undefined => Object.hasOwn(PARTS, part) ? PARTS[part as PartKey] : undefined // L109\nexport function policySection(settings: Settings, config: PromptConfig = defaultPrompts()): { key: string; text: string } { // L117\nexport function composePrompt(role: Role, config: PromptConfig, settings: Settings, extraEnv: Record<string, string> = {}): string { // L124\nexport class PromptConflict extends Error {} // L139\nexport class Prompts { // L141\n```",
+      "lines": 204,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/projection/resources.ts": {
-      "mtimeMs": 1795802925822.8267,
-      "size": 12648,
+      "mtimeMs": 1796529422351.5498,
+      "size": 23769,
       "ext": ".ts",
       "exports": [
         "RESOURCES",
@@ -1162,22 +1656,194 @@
         "../domain/model.js",
         "../domain/model.js",
         "../domain/ports.js",
+        "../infra/bridges.js",
         "../storage/store.js",
-        "./prompts.js"
+        "./prompts.js",
+        "./zhifangsi-resources.js"
       ],
       "inherits": [],
       "symbols": [
         "RESOURCES",
         "ResourceContext"
       ],
-      "skeleton": "### 📄 `packages/core/src/projection/resources.ts`\n```ts\nexport const RESOURCES: readonly { name: string; holds: string; executor?: true }[] = [ // L14\nexport interface ResourceContext { // L39\n```",
-      "lines": 270,
+      "skeleton": "### 📄 `packages/core/src/projection/resources.ts`\n```ts\nexport const RESOURCES: readonly { name: string; holds: string; executor?: true }[] = [ // L20\nexport interface ResourceContext { // L60\n```",
+      "lines": 511,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/projection/result-fitter.ts": {
+      "mtimeMs": 1796529398849.153,
+      "size": 17192,
+      "ext": ".ts",
+      "exports": [
+        "DEFAULT_TOOL_RESULT_BUDGET_BYTES",
+        "WORKSPACE_CATALOG_INLINE_BYTES",
+        "CUSTOMIZATION_RULES_INLINE_BYTES",
+        "parseCsvParam",
+        "projectResultFields",
+        "filterResultIds",
+        "extractPlatformQueryParams",
+        "applyPlatformQueryFilters",
+        "FittedToolResult",
+        "fitStructuredToolResult",
+        "CatalogRuleSummary",
+        "CatalogSkillSummary",
+        "CatalogMcpServerSummary",
+        "CatalogContextInput",
+        "CatalogContextResult",
+        "computeCatalogContextInjection"
+      ],
+      "imports": [
+        "node:crypto",
+        "node:fs",
+        "node:path",
+        "../customizations/shared.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "DEFAULT_TOOL_RESULT_BUDGET_BYTES",
+        "WORKSPACE_CATALOG_INLINE_BYTES",
+        "CUSTOMIZATION_RULES_INLINE_BYTES",
+        "parseCsvParam",
+        "projectResultFields",
+        "filterResultIds",
+        "extractPlatformQueryParams",
+        "applyPlatformQueryFilters",
+        "FittedToolResult",
+        "fitStructuredToolResult",
+        "CatalogRuleSummary",
+        "CatalogSkillSummary",
+        "CatalogMcpServerSummary",
+        "CatalogContextInput",
+        "CatalogContextResult",
+        "computeCatalogContextInjection"
+      ],
+      "skeleton": "### 📄 `packages/core/src/projection/result-fitter.ts`\n```ts\nexport const DEFAULT_TOOL_RESULT_BUDGET_BYTES = 48 * 1024 // L10\nexport const WORKSPACE_CATALOG_INLINE_BYTES = 32 * 1024 // L11\nexport const CUSTOMIZATION_RULES_INLINE_BYTES = 24 * 1024 // L12\nexport function parseCsvParam(raw: unknown): string[] { // L28\nexport function projectResultFields<T>(value: T, fields: readonly string[]): T { // L62\nexport function filterResultIds<T>(value: T, ids: readonly string[]): T { // L103\nexport function extractPlatformQueryParams(args: Record<string, unknown>): { // L124\nexport function applyPlatformQueryFilters<T>(value: T, query: { fields?: readonly string[]; ids?: readonly string[] }): T { // L142\nexport interface FittedToolResult { // L153\nexport function fitStructuredToolResult( // L169\nexport interface CatalogRuleSummary { // L246\nexport interface CatalogSkillSummary { // L258\nexport interface CatalogMcpServerSummary { // L264\nexport interface CatalogContextInput { // L272\nexport interface CatalogContextResult { // L288\nexport function computeCatalogContextInjection(input: CatalogContextInput): CatalogContextResult { // L351\n```",
+      "lines": 466,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/projection/zhifangsi-resources.ts": {
+      "mtimeMs": 1796525294552.8767,
+      "size": 6984,
+      "ext": ".ts",
+      "exports": [
+        "ZhifangsiResourceCli",
+        "clearZhifangsiResourceCache"
+      ],
+      "imports": [
+        "node:child_process",
+        "node:fs",
+        "node:path",
+        "node:util",
+        "../infra/bridges.js",
+        "../policy/policy.js",
+        "./cards.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "ZhifangsiResourceCli",
+        "CacheEntry",
+        "clearZhifangsiResourceCache"
+      ],
+      "skeleton": "### 📄 `packages/core/src/projection/zhifangsi-resources.ts`\n```ts\nexport type ZhifangsiResourceCli = (args: readonly string[], cwd: string, timeoutMs: number) => Promise<string> // L17\ninterface CacheEntry { // L19\nexport function clearZhifangsiResourceCache(): void { // L26\n```",
+      "lines": 195,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/security/external-write.ts": {
+      "mtimeMs": 1796524788389.874,
+      "size": 11856,
+      "ext": ".ts",
+      "exports": [
+        "ExternalWriteRule",
+        "EXTERNAL_WRITE_RULES",
+        "ExternalWriteMatch",
+        "extractCommandTexts",
+        "detectExternalWrite",
+        "ExternalMcpWriteInput",
+        "detectExternalMcpWrite",
+        "detectToolExternalWrite",
+        "computeApprovalFingerprint",
+        "FastPathApprovalResult",
+        "evaluateCommentFastPath",
+        "ApprovalReviewInput",
+        "fitApprovalReviewBudget",
+        "PendingWriteApproval"
+      ],
+      "imports": [
+        "node:crypto",
+        "./redaction.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "ExternalWriteRule",
+        "EXTERNAL_WRITE_RULES",
+        "ExternalWriteMatch",
+        "extractCommandTexts",
+        "detectExternalWrite",
+        "ExternalMcpWriteInput",
+        "detectExternalMcpWrite",
+        "detectToolExternalWrite",
+        "computeApprovalFingerprint",
+        "FastPathApprovalResult",
+        "evaluateCommentFastPath",
+        "ApprovalReviewInput",
+        "fitApprovalReviewBudget",
+        "PendingWriteApproval"
+      ],
+      "skeleton": "### 📄 `packages/core/src/security/external-write.ts`\n```ts\nexport interface ExternalWriteRule { // L16\nexport const EXTERNAL_WRITE_RULES: readonly ExternalWriteRule[] = [ // L26\nexport interface ExternalWriteMatch { // L79\nexport function extractCommandTexts(value: unknown, inCommand = false): string[] { // L87\nexport function detectExternalWrite(input: unknown): ExternalWriteMatch { // L113\nexport interface ExternalMcpWriteInput { // L133\nexport function detectExternalMcpWrite(input: ExternalMcpWriteInput): ExternalWriteMatch { // L146\nexport function detectToolExternalWrite(params: { // L169\nexport function computeApprovalFingerprint(tool: string, args: unknown): string { // L203\nexport interface FastPathApprovalResult { // L208\nexport function evaluateCommentFastPath( // L221\nexport interface ApprovalReviewInput { // L255\nexport function fitApprovalReviewBudget( // L270\nexport interface PendingWriteApproval { // L289\n```",
+      "lines": 298,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/security/index.ts": {
+      "mtimeMs": 1796523700398.5137,
+      "size": 69,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 3,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/src/security/redaction.ts": {
+      "mtimeMs": 1796523700400.5142,
+      "size": 8194,
+      "ext": ".ts",
+      "exports": [
+        "BLOCKED_CHILD_ENV_EXACT",
+        "BLOCKED_CHILD_ENV_PREFIXES",
+        "isSensitiveFieldName",
+        "redactUrlUserinfo",
+        "collectHostEnvSecrets",
+        "redactText",
+        "redactStructuredArgs",
+        "scrubChildEnvironment"
+      ],
+      "imports": [],
+      "inherits": [],
+      "symbols": [
+        "BLOCKED_CHILD_ENV_EXACT",
+        "BLOCKED_CHILD_ENV_PREFIXES",
+        "isSensitiveFieldName",
+        "redactUrlUserinfo",
+        "collectHostEnvSecrets",
+        "redactText",
+        "redactStructuredArgs",
+        "scrubChildEnvironment"
+      ],
+      "skeleton": "### 📄 `packages/core/src/security/redaction.ts`\n```ts\nexport const BLOCKED_CHILD_ENV_EXACT: ReadonlySet<string> = new Set([ // L21\nexport const BLOCKED_CHILD_ENV_PREFIXES: readonly string[] = [ // L62\nexport function isSensitiveFieldName(fieldName: string): boolean { // L69\nexport function redactUrlUserinfo(text: string): string { // L76\nexport function collectHostEnvSecrets(env: Record<string, string | undefined> = process.env): string[] { // L92\nexport function redactText(text: string, knownSecrets: readonly string[] = []): string { // L123\nexport function redactStructuredArgs<T>( // L144\nexport function scrubChildEnvironment( // L191\n```",
+      "lines": 223,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/storage/effects.ts": {
-      "mtimeMs": 1794845025112.2046,
-      "size": 7275,
+      "mtimeMs": 1796523700402.5122,
+      "size": 7772,
       "ext": ".ts",
       "exports": [
         "Later",
@@ -1201,13 +1867,13 @@
         "Effects"
       ],
       "skeleton": "### 📄 `packages/core/src/storage/effects.ts`\n```ts\nexport class Later extends Error {} // L5\nexport const FAILURES_BEFORE_ERROR = 3 // L6\nexport interface EffectPayloads { // L8\nexport type EffectKind = keyof EffectPayloads // L17\ninterface Handler<K extends EffectKind> { // L18\ninterface Row { key: string; value: string; seq: number; generation: number; attempts: number; due: number } // L26\nexport class Effects { // L29\n```",
-      "lines": 152,
+      "lines": 160,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/storage/index.ts": {
-      "mtimeMs": 1794845027553.3125,
-      "size": 118,
+      "mtimeMs": 1796523700403.5125,
+      "size": 122,
       "ext": ".ts",
       "exports": [],
       "imports": [],
@@ -1219,8 +1885,8 @@
       "dependents": []
     },
     "packages/core/src/storage/store-read.ts": {
-      "mtimeMs": 1794845019269.9778,
-      "size": 7472,
+      "mtimeMs": 1796523700404.5159,
+      "size": 7571,
       "ext": ".ts",
       "exports": [
         "storeReads"
@@ -1240,8 +1906,8 @@
       "dependents": []
     },
     "packages/core/src/storage/store.ts": {
-      "mtimeMs": 1795536025724.7012,
-      "size": 15253,
+      "mtimeMs": 1796523700405.5154,
+      "size": 18290,
       "ext": ".ts",
       "exports": [
         "TimelinePlace",
@@ -1253,6 +1919,7 @@
         "Store"
       ],
       "imports": [
+        "node:crypto",
         "node:sqlite",
         "node:fs",
         "node:path",
@@ -1274,14 +1941,14 @@
         "SCHEMA_VERSION",
         "Store"
       ],
-      "skeleton": "### 📄 `packages/core/src/storage/store.ts`\n```ts\nexport interface TimelinePlace { at: string; id: string } // L13\nexport type DropReason = 'channelGone' | 'channelIgnored' // L14\nexport interface Receipt extends OutboundMessage { status: ReplyStatus; dropped?: { at: string; reason: DropReason } } // L15\nexport type Dropped = Receipt & { dropped: { at: string; reason: DropReason } } // L16\nexport interface SettingsVersion { // L17\nexport const SCHEMA_VERSION = 12 // L28\nexport class Store implements Repositories { // L47\n```",
-      "lines": 253,
+      "skeleton": "### 📄 `packages/core/src/storage/store.ts`\n```ts\nexport interface TimelinePlace { at: string; id: string } // L14\nexport type DropReason = 'channelGone' | 'channelIgnored' // L15\nexport interface Receipt extends OutboundMessage { // L16\nexport type Dropped = Receipt & { dropped: { at: string; reason: DropReason } } // L26\nexport interface SettingsVersion { // L27\nexport const SCHEMA_VERSION = 13 // L38\nexport class Store implements Repositories { // L57\n```",
+      "lines": 328,
       "dependencies": [],
       "dependents": []
     },
     "packages/core/src/storage/versions.ts": {
-      "mtimeMs": 1794845016392.2478,
-      "size": 1442,
+      "mtimeMs": 1796523700406.514,
+      "size": 1486,
       "ext": ".ts",
       "exports": [
         "KvStorePort",
@@ -1300,9 +1967,28 @@
       "dependencies": [],
       "dependents": []
     },
+    "packages/core/tests/bridges.spec.ts": {
+      "mtimeMs": 1796525172734.7815,
+      "size": 3785,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "../src/infra/bridges.js"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 90,
+      "dependencies": [],
+      "dependents": []
+    },
     "packages/core/tests/core.spec.ts": {
-      "mtimeMs": 1795803314167.975,
-      "size": 9874,
+      "mtimeMs": 1796523700410.132,
+      "size": 10112,
       "ext": ".ts",
       "exports": [],
       "imports": [
@@ -1320,9 +2006,112 @@
       "dependencies": [],
       "dependents": []
     },
+    "packages/core/tests/customizations.spec.ts": {
+      "mtimeMs": 1796556218225.0625,
+      "size": 25120,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 488,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/tests/fast-optimizations.spec.ts": {
+      "mtimeMs": 1796744308860.963,
+      "size": 17797,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 463,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/tests/gates-fitter.spec.ts": {
+      "mtimeMs": 1796523700412.1367,
+      "size": 6376,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 156,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/tests/rsi-evolution.spec.ts": {
+      "mtimeMs": 1796523700414.1362,
+      "size": 8545,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 179,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/tests/security.spec.ts": {
+      "mtimeMs": 1796523700415.1357,
+      "size": 7677,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 163,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/core/tests/zhifangsi-resources.spec.ts": {
+      "mtimeMs": 1796525342344.278,
+      "size": 3688,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "../src/index.js"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 85,
+      "dependencies": [],
+      "dependents": []
+    },
     "packages/daemon/src/assessor.ts": {
-      "mtimeMs": 1795098794065.827,
-      "size": 12682,
+      "mtimeMs": 1796523700421.1404,
+      "size": 14347,
       "ext": ".ts",
       "exports": [
         "WorktreeNameSchema",
@@ -1350,13 +2139,13 @@
         "MasterAssessor"
       ],
       "skeleton": "### 📄 `packages/daemon/src/assessor.ts`\n```ts\nexport const WorktreeNameSchema = z.string() // L12\nexport const AssessmentSchema = z.object({ // L16\nexport const EvalReadSchema = z.object({ // L32\nexport type EvalRead = z.infer<typeof EvalReadSchema> // L41\nexport interface PendingCandidateEntry { // L43\nexport interface MasterAssessorHost { // L51\nexport class MasterAssessor implements Assessor { // L69\n```",
-      "lines": 275,
+      "lines": 299,
       "dependencies": [],
       "dependents": []
     },
     "packages/daemon/src/http.ts": {
-      "mtimeMs": 1795536194423.0337,
-      "size": 16203,
+      "mtimeMs": 1796819690921.6553,
+      "size": 22821,
       "ext": ".ts",
       "exports": [
         "sameOriginGuard",
@@ -1365,6 +2154,7 @@
       "imports": [
         "node:http",
         "@superagent/core",
+        "@superagent/executor",
         "@superagent/panel",
         "zod",
         "./runtime.js",
@@ -1378,27 +2168,27 @@
         "sameOriginGuard",
         "HttpServerHandle"
       ],
-      "skeleton": "### 📄 `packages/daemon/src/http.ts`\n```ts\nclass RouteError extends Error { // L9\nexport function sameOriginGuard(req: Pick<IncomingMessage, 'headers'>, port: number): boolean { // L37\nexport interface HttpServerHandle { // L64\n```",
-      "lines": 366,
+      "skeleton": "### 📄 `packages/daemon/src/http.ts`\n```ts\nclass RouteError extends Error { // L10\nexport function sameOriginGuard(req: Pick<IncomingMessage, 'headers'>, port: number): boolean { // L38\nexport interface HttpServerHandle { // L75\n```",
+      "lines": 496,
       "dependencies": [],
       "dependents": []
     },
     "packages/daemon/src/index.ts": {
-      "mtimeMs": 1795096873272.3147,
-      "size": 214,
+      "mtimeMs": 1796525042899.0403,
+      "size": 257,
       "ext": ".ts",
       "exports": [],
       "imports": [],
       "inherits": [],
       "symbols": [],
       "skeleton": null,
-      "lines": 8,
+      "lines": 9,
       "dependencies": [],
       "dependents": []
     },
     "packages/daemon/src/mcp/server.ts": {
-      "mtimeMs": 1795803177570.8906,
-      "size": 6880,
+      "mtimeMs": 1796819690910.6487,
+      "size": 8592,
       "ext": ".ts",
       "exports": [
         "RpcDispatcher",
@@ -1409,6 +2199,7 @@
       ],
       "imports": [
         "node:readline",
+        "@superagent/core",
         "./tools.js",
         "../runtime.js"
       ],
@@ -1420,33 +2211,35 @@
         "createMcpMessageHandler",
         "startStdioMcpServer"
       ],
-      "skeleton": "### 📄 `packages/daemon/src/mcp/server.ts`\n```ts\nexport type RpcDispatcher = (method: string, params: Record<string, unknown>) => Promise<unknown> // L6\nexport type McpRoleFilter = 'all' | 'router' | 'worker' // L7\nexport function filterToolsByRole( // L9\nexport function createMcpMessageHandler( // L17\nexport function startStdioMcpServer( // L160\n```",
-      "lines": 186,
+      "skeleton": "### 📄 `packages/daemon/src/mcp/server.ts`\n```ts\nexport type RpcDispatcher = (method: string, params: Record<string, unknown>) => Promise<unknown> // L7\nexport type McpRoleFilter = 'all' | 'router' | 'worker' // L8\nexport function filterToolsByRole( // L10\nexport function createMcpMessageHandler( // L19\nexport function startStdioMcpServer( // L177\n```",
+      "lines": 206,
       "dependencies": [],
       "dependents": []
     },
     "packages/daemon/src/mcp/tools.ts": {
-      "mtimeMs": 1795803053139.2195,
-      "size": 13193,
+      "mtimeMs": 1796819690913.6462,
+      "size": 15978,
       "ext": ".ts",
       "exports": [
         "McpToolDefinition",
+        "ADMIN_ONLY_RPC_METHODS",
         "SUPERAGENT_MCP_TOOLS"
       ],
       "imports": [],
       "inherits": [],
       "symbols": [
         "McpToolDefinition",
+        "ADMIN_ONLY_RPC_METHODS",
         "SUPERAGENT_MCP_TOOLS"
       ],
-      "skeleton": "### 📄 `packages/daemon/src/mcp/tools.ts`\n```ts\nexport interface McpToolDefinition { // L2\nexport const SUPERAGENT_MCP_TOOLS: readonly McpToolDefinition[] = [ // L10\n```",
-      "lines": 355,
+      "skeleton": "### 📄 `packages/daemon/src/mcp/tools.ts`\n```ts\nexport interface McpToolDefinition { // L2\nexport const ADMIN_ONLY_RPC_METHODS = [ // L16\nexport const SUPERAGENT_MCP_TOOLS: readonly McpToolDefinition[] = [ // L24\n```",
+      "lines": 420,
       "dependencies": [],
       "dependents": []
     },
     "packages/daemon/src/passes.ts": {
-      "mtimeMs": 1795096782239.0051,
-      "size": 2340,
+      "mtimeMs": 1796523700427.1401,
+      "size": 2413,
       "ext": ".ts",
       "exports": [
         "PassesHost",
@@ -1466,8 +2259,8 @@
       "dependents": []
     },
     "packages/daemon/src/runtime.ts": {
-      "mtimeMs": 1795803049406.9377,
-      "size": 38031,
+      "mtimeMs": 1796819690917.652,
+      "size": 61375,
       "ext": ".ts",
       "exports": [
         "RuntimeOptions",
@@ -1484,7 +2277,8 @@
         "@superagent/watchdog",
         "./assessor.js",
         "./passes.js",
-        "./settings-service.js"
+        "./settings-service.js",
+        "./yongle-bridge.js"
       ],
       "inherits": [],
       "symbols": [
@@ -1495,14 +2289,14 @@
         "listThreadCards",
         "listDecisionCards"
       ],
-      "skeleton": "### 📄 `packages/daemon/src/runtime.ts`\n```ts\nexport interface RuntimeOptions { // L36\nexport interface RouterInboxMessage { // L51\nexport class SuperAgentRuntime implements SourceHost { // L58\nexport function listRecentTriggerCards(store: Store, limit = 50) { // L860\nexport function listThreadCards(store: Store) { // L864\nexport function listDecisionCards(store: Store, limit = 50) { // L868\n```",
-      "lines": 871,
+      "skeleton": "### 📄 `packages/daemon/src/runtime.ts`\n```ts\nexport interface RuntimeOptions { // L38\nexport interface RouterInboxMessage { // L56\nexport class SuperAgentRuntime implements SourceHost { // L63\nexport function listRecentTriggerCards(store: Store, limit = 50) { // L1303\nexport function listThreadCards(store: Store) { // L1307\nexport function listDecisionCards(store: Store, limit = 50) { // L1311\n```",
+      "lines": 1314,
       "dependencies": [],
       "dependents": []
     },
     "packages/daemon/src/settings-service.ts": {
-      "mtimeMs": 1795615001147.542,
-      "size": 5926,
+      "mtimeMs": 1796523700430.14,
+      "size": 6358,
       "ext": ".ts",
       "exports": [
         "SettingsConflict",
@@ -1520,22 +2314,57 @@
         "SettingsServiceHost",
         "SettingsService"
       ],
-      "skeleton": "### 📄 `packages/daemon/src/settings-service.ts`\n```ts\nexport class SettingsConflict extends Error {} // L10\ninterface BlockHandler { // L12\nexport interface SettingsServiceHost { // L50\nexport class SettingsService { // L60\n```",
-      "lines": 146,
+      "skeleton": "### 📄 `packages/daemon/src/settings-service.ts`\n```ts\nexport class SettingsConflict extends Error {} // L10\ninterface BlockHandler { // L12\nexport interface SettingsServiceHost { // L54\nexport class SettingsService { // L64\n```",
+      "lines": 151,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/daemon/src/yongle-bridge.ts": {
+      "mtimeMs": 1796525144095.4375,
+      "size": 23819,
+      "ext": ".ts",
+      "exports": [
+        "YongleLevel",
+        "YongleDraftSummary",
+        "YongleDistillInput",
+        "YongleDistillResult",
+        "YongleKnowledgeBridge"
+      ],
+      "imports": [
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:sqlite",
+        "@superagent/executor"
+      ],
+      "inherits": [],
+      "symbols": [
+        "YongleLevel",
+        "YongleDraftSummary",
+        "YongleDistillInput",
+        "YongleDistillResult",
+        "YongleKnowledgeBridge"
+      ],
+      "skeleton": "### 📄 `packages/daemon/src/yongle-bridge.ts`\n```ts\nexport type YongleLevel = 'project' | 'user' | 'global' // L11\nexport interface YongleDraftSummary { // L13\nexport interface YongleDistillInput { // L26\nexport interface YongleDistillResult { // L39\nexport class YongleKnowledgeBridge implements KnowledgeProvider { // L286\n```",
+      "lines": 594,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/async-jobs.ts": {
-      "mtimeMs": 1795803025577.1184,
-      "size": 10138,
+      "mtimeMs": 1796744736283.3408,
+      "size": 16754,
       "ext": ".ts",
       "exports": [
         "DEFAULT_INLINE_OUTPUT_CHARS",
         "INLINE_HEAD_CHARS",
         "DEFAULT_LOG_PAGE_CHARS",
+        "DEFAULT_STALL_TIMEOUT_MS",
+        "DEFAULT_MAX_WALL_TIME_MS",
         "JobStatus",
         "ManagedJob",
         "RunCommandResult",
+        "RunCommandOptions",
+        "AsyncJobManagerDefaults",
         "truncateInlineOutput",
         "AsyncJobManager"
       ],
@@ -1543,28 +2372,75 @@
         "node:child_process",
         "node:events",
         "node:fs",
-        "node:path",
-        "@superagent/core"
+        "node:path"
       ],
       "inherits": [],
       "symbols": [
         "DEFAULT_INLINE_OUTPUT_CHARS",
         "INLINE_HEAD_CHARS",
         "DEFAULT_LOG_PAGE_CHARS",
+        "DEFAULT_STALL_TIMEOUT_MS",
+        "DEFAULT_MAX_WALL_TIME_MS",
         "JobStatus",
         "ManagedJob",
         "RunCommandResult",
+        "RunCommandOptions",
+        "AsyncJobManagerDefaults",
         "truncateInlineOutput",
         "AsyncJobManager"
       ],
-      "skeleton": "### 📄 `packages/executor/src/async-jobs.ts`\n```ts\nexport const DEFAULT_INLINE_OUTPUT_CHARS = 4000 // L8\nexport const INLINE_HEAD_CHARS = 1000 // L9\nexport const DEFAULT_LOG_PAGE_CHARS = 4000 // L10\nexport type JobStatus = 'running' | 'completed' | 'failed' | 'killed' // L12\nexport interface ManagedJob { // L14\nexport interface RunCommandResult { // L27\nexport function truncateInlineOutput( // L43\nexport class AsyncJobManager extends EventEmitter implements JobLogProvider { // L68\n```",
-      "lines": 308,
+      "skeleton": "### 📄 `packages/executor/src/async-jobs.ts`\n```ts\nexport const DEFAULT_INLINE_OUTPUT_CHARS = 4000 // L16\nexport const INLINE_HEAD_CHARS = 1000 // L17\nexport const DEFAULT_LOG_PAGE_CHARS = 4000 // L18\nexport const DEFAULT_STALL_TIMEOUT_MS = 180_000 // L19\nexport const DEFAULT_MAX_WALL_TIME_MS = 30 * 60_000 // L20\nexport type JobStatus = 'running' | 'completed' | 'failed' | 'killed' // L22\nexport interface ManagedJob { // L24\nexport interface RunCommandResult { // L39\nexport interface RunCommandOptions { // L57\nexport interface AsyncJobManagerDefaults { // L68\nexport function truncateInlineOutput( // L96\nexport class AsyncJobManager extends EventEmitter implements JobLogProvider { // L123\n```",
+      "lines": 460,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/byom-enhancements.ts": {
+      "mtimeMs": 1796523700438.6519,
+      "size": 12209,
+      "ext": ".ts",
+      "exports": [
+        "ByomPersistedState",
+        "saveByomStateAtomic",
+        "loadByomState",
+        "maybeRefreshByomStateExpiry",
+        "ByomControlSignal",
+        "WsControlConnection",
+        "acceptWsControlUpgrade",
+        "bareRepositoryCachePath",
+        "CliAuthFileMapping",
+        "EphemeralCliHomeLease",
+        "createEphemeralCliHomeLease"
+      ],
+      "imports": [
+        "node:child_process",
+        "node:crypto",
+        "node:http",
+        "node:stream",
+        "node:path",
+        "node:util"
+      ],
+      "inherits": [],
+      "symbols": [
+        "ByomPersistedState",
+        "saveByomStateAtomic",
+        "loadByomState",
+        "maybeRefreshByomStateExpiry",
+        "ByomControlSignal",
+        "WsControlConnection",
+        "acceptWsControlUpgrade",
+        "bareRepositoryCachePath",
+        "CliAuthFileMapping",
+        "EphemeralCliHomeLease",
+        "createEphemeralCliHomeLease"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/byom-enhancements.ts`\n```ts\nexport interface ByomPersistedState { // L25\nexport function saveByomStateAtomic(statePath: string, state: ByomPersistedState): void { // L35\nexport function loadByomState(statePath: string): ByomPersistedState | undefined { // L58\nexport function maybeRefreshByomStateExpiry( // L70\nexport type ByomControlSignal = // L86\nexport interface WsControlConnection { // L93\nexport function acceptWsControlUpgrade( // L126\nexport function bareRepositoryCachePath(cacheRoot: string, repoId: string): string | null { // L186\nexport interface CliAuthFileMapping { // L252\nexport interface EphemeralCliHomeLease { // L259\nexport function createEphemeralCliHomeLease(params: { // L277\n```",
+      "lines": 330,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/byom.ts": {
-      "mtimeMs": 1795803034405.6477,
-      "size": 16095,
+      "mtimeMs": 1796744772700.2273,
+      "size": 41568,
       "ext": ".ts",
       "exports": [
         "ByomNodeInfo",
@@ -1578,13 +2454,17 @@
       ],
       "imports": [
         "node:child_process",
+        "node:crypto",
         "node:events",
         "node:fs",
         "node:os",
         "node:path",
         "node:util",
+        "@superagent/core",
         "./async-jobs.js",
-        "./runners/types.js"
+        "./mcp-client.js",
+        "./runners/types.js",
+        "./worktree.js"
       ],
       "inherits": [],
       "symbols": [
@@ -1597,14 +2477,333 @@
         "createByomExecutionBackend",
         "ByomNodeClient"
       ],
-      "skeleton": "### 📄 `packages/executor/src/byom.ts`\n```ts\nexport interface ByomNodeInfo { // L13\nexport type ByomOp = // L22\nexport interface ByomCommandTask { // L33\nexport interface ByomTaskResult { // L45\nexport interface ByomJobCompletedEvent { // L55\nexport class ByomBroker extends EventEmitter { // L67\nexport function createByomExecutionBackend( // L186\nexport class ByomNodeClient { // L274\n```",
-      "lines": 458,
+      "skeleton": "### 📄 `packages/executor/src/byom.ts`\n```ts\nexport interface ByomNodeInfo { // L30\nexport type ByomOp = // L42\nexport interface ByomCommandTask { // L61\nexport interface ByomTaskResult { // L73\nexport interface ByomJobCompletedEvent { // L83\nexport class ByomBroker extends EventEmitter { // L95\nexport function createByomExecutionBackend( // L379\nexport class ByomNodeClient { // L628\n```",
+      "lines": 1047,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/credentials.ts": {
+      "mtimeMs": 1796523700440.6516,
+      "size": 11908,
+      "ext": ".ts",
+      "exports": [
+        "GitHttpCredential",
+        "CredentialScopeCheck",
+        "normalizeGitHttpsHost",
+        "validateGitCredentialScope",
+        "ScopedCredentialSession",
+        "StartCredentialRelayOptions",
+        "resolveSpeakerGitCredentials"
+      ],
+      "imports": [
+        "node:crypto",
+        "node:fs",
+        "node:http",
+        "node:path",
+        "node:http"
+      ],
+      "inherits": [],
+      "symbols": [
+        "GitHttpCredential",
+        "CredentialScopeCheck",
+        "normalizeGitHttpsHost",
+        "validateGitCredentialScope",
+        "ScopedCredentialSession",
+        "StartCredentialRelayOptions",
+        "resolveSpeakerGitCredentials"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/credentials.ts`\n```ts\nexport interface GitHttpCredential { // L16\nexport interface CredentialScopeCheck { // L23\nexport function normalizeGitHttpsHost(rawHost: string): string | null { // L32\nexport function validateGitCredentialScope( // L44\nexport interface ScopedCredentialSession { // L143\nexport interface StartCredentialRelayOptions { // L151\nexport function resolveSpeakerGitCredentials( // L291\n```",
+      "lines": 313,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/evolution-replay.ts": {
+      "mtimeMs": 1796523700441.6516,
+      "size": 11966,
+      "ext": ".ts",
+      "exports": [
+        "computeReplayReusableStages",
+        "ReplaySampleOptions",
+        "ReplayRunOutcome"
+      ],
+      "imports": [
+        "node:fs",
+        "node:os",
+        "node:path",
+        "./async-jobs.js",
+        "./guardrail-service.js",
+        "./runners/openai-compat.js",
+        "./runners/types.js",
+        "./stage-coordinator.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "computeReplayReusableStages",
+        "ReplaySampleOptions",
+        "ReplayRunOutcome"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/evolution-replay.ts`\n```ts\nexport function computeReplayReusableStages(params: { // L28\nexport interface ReplaySampleOptions { // L60\nexport interface ReplayRunOutcome { // L73\n```",
+      "lines": 308,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/fast-tools/apply-edits.ts": {
+      "mtimeMs": 1796819246102.7185,
+      "size": 22688,
+      "ext": ".ts",
+      "exports": [
+        "ApplyEditHunk",
+        "ApplyEditFileEntry",
+        "ApplyEditsArgs",
+        "ApplyEditsVerifyResult",
+        "ApplyEditsResult",
+        "ApplyEditsCallbacks",
+        "isGitInternalPath"
+      ],
+      "imports": [
+        "node:fs",
+        "node:path",
+        "../runners/types.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "ApplyEditHunk",
+        "ApplyEditFileEntry",
+        "ApplyEditsArgs",
+        "ApplyEditsVerifyResult",
+        "ApplyEditsResult",
+        "ApplyEditsCallbacks",
+        "MatchSpan",
+        "PlannedFileWrite",
+        "isGitInternalPath"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/fast-tools/apply-edits.ts`\n```ts\nexport interface ApplyEditHunk { // L13\nexport interface ApplyEditFileEntry { // L21\nexport interface ApplyEditsArgs { // L28\nexport interface ApplyEditsVerifyResult { // L38\nexport interface ApplyEditsResult { // L45\nexport interface ApplyEditsCallbacks { // L53\ninterface MatchSpan { // L60\ninterface PlannedFileWrite { // L67\nexport function isGitInternalPath(filePath: string): boolean { // L97\n```",
+      "lines": 627,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/fast-tools/batch-search.ts": {
+      "mtimeMs": 1796744664321.4658,
+      "size": 19306,
+      "ext": ".ts",
+      "exports": [
+        "BatchSearchQueryType",
+        "BatchSearchQuery",
+        "BatchSearchArgs",
+        "BatchSearchResult",
+        "resetRipgrepProbeCache",
+        "validateReadonlyGitQuery"
+      ],
+      "imports": [
+        "node:child_process",
+        "node:fs",
+        "node:path",
+        "@superagent/core",
+        "../runners/types.js",
+        "./fuzzy-match.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "BatchSearchQueryType",
+        "BatchSearchQuery",
+        "BatchSearchArgs",
+        "BatchSearchResult",
+        "resetRipgrepProbeCache",
+        "validateReadonlyGitQuery"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/fast-tools/batch-search.ts`\n```ts\nexport type BatchSearchQueryType = 'text' | 'regex' | 'glob' | 'fuzzy' | 'git' // L13\nexport interface BatchSearchQuery { // L15\nexport interface BatchSearchArgs { // L26\nexport interface BatchSearchResult { // L31\nexport function resetRipgrepProbeCache(): void { // L102\nexport function validateReadonlyGitQuery(pattern: string): string[] { // L157\n```",
+      "lines": 630,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/fast-tools/fuzzy-match.ts": {
+      "mtimeMs": 1796744664025.142,
+      "size": 4519,
+      "ext": ".ts",
+      "exports": [
+        "fuzzyScorePath",
+        "rankFuzzyPaths"
+      ],
+      "imports": [],
+      "inherits": [],
+      "symbols": [
+        "fuzzyScorePath",
+        "rankFuzzyPaths"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/fast-tools/fuzzy-match.ts`\n```ts\nexport function fuzzyScorePath(query: string, candidatePath: string): number | null { // L88\nexport function rankFuzzyPaths( // L118\n```",
+      "lines": 143,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/fast-tools/index.ts": {
+      "mtimeMs": 1796744706533.4368,
+      "size": 197,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 7,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/fast-tools/quick-outline.ts": {
+      "mtimeMs": 1796744664462.6658,
+      "size": 18250,
+      "ext": ".ts",
+      "exports": [
+        "QuickOutlineArgs",
+        "QuickOutlineResult"
+      ],
+      "imports": [
+        "node:fs",
+        "node:path",
+        "@superagent/core",
+        "../runners/types.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "QuickOutlineArgs",
+        "QuickOutlineResult",
+        "OutlineSymbol"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/fast-tools/quick-outline.ts`\n```ts\nexport interface QuickOutlineArgs { // L10\nexport interface QuickOutlineResult { // L16\ninterface OutlineSymbol { // L21\n```",
+      "lines": 542,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/fast-tools/run-checks.ts": {
+      "mtimeMs": 1796744706392.4675,
+      "size": 9431,
+      "ext": ".ts",
+      "exports": [
+        "CheckCommandSpec",
+        "RunChecksArgs",
+        "RunCheckItemResult",
+        "RunChecksResult",
+        "unwrapRedundantWindowsPowerShell"
+      ],
+      "imports": [
+        "node:perf_hooks"
+      ],
+      "inherits": [],
+      "symbols": [
+        "CheckCommandSpec",
+        "RunChecksArgs",
+        "RunCheckItemResult",
+        "RunChecksResult",
+        "unwrapRedundantWindowsPowerShell"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/fast-tools/run-checks.ts`\n```ts\nexport interface CheckCommandSpec { // L11\nexport interface RunChecksArgs { // L17\nexport interface RunCheckItemResult { // L26\nexport interface RunChecksResult { // L35\nexport function unwrapRedundantWindowsPowerShell(command: string): string { // L55\n```",
+      "lines": 270,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/fast-tools/snapshot.ts": {
+      "mtimeMs": 1796819359056.3623,
+      "size": 12984,
+      "ext": ".ts",
+      "exports": [
+        "WorkspaceSnapshotResult",
+        "DEFAULT_SNAPSHOT_MAX_BYTES",
+        "DEFAULT_SNAPSHOT_DEADLINE_MS"
+      ],
+      "imports": [
+        "node:child_process",
+        "node:crypto",
+        "node:fs",
+        "node:path",
+        "node:perf_hooks",
+        "@superagent/core"
+      ],
+      "inherits": [],
+      "symbols": [
+        "WorkspaceSnapshotResult",
+        "DEFAULT_SNAPSHOT_MAX_BYTES",
+        "DEFAULT_SNAPSHOT_DEADLINE_MS"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/fast-tools/snapshot.ts`\n```ts\nexport interface WorkspaceSnapshotResult { // L12\nexport const DEFAULT_SNAPSHOT_MAX_BYTES = 1536 // L19\nexport const DEFAULT_SNAPSHOT_DEADLINE_MS = 250 // L20\n```",
+      "lines": 379,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/guardrail-service.ts": {
+      "mtimeMs": 1796523700443.6511,
+      "size": 23538,
+      "ext": ".ts",
+      "exports": [
+        "ASSISTED_REVIEW_TIMEOUT_MS",
+        "MAX_CONSECUTIVE_GUARDRAIL_DENIES",
+        "AssistedReviewVerdictSchema",
+        "AssistedReviewVerdict",
+        "GuardrailDecision",
+        "AssistedReviewRunner",
+        "ExternalWriteGuardrailHost",
+        "ExternalWriteGuardrail"
+      ],
+      "imports": [
+        "zod"
+      ],
+      "inherits": [],
+      "symbols": [
+        "ASSISTED_REVIEW_TIMEOUT_MS",
+        "MAX_CONSECUTIVE_GUARDRAIL_DENIES",
+        "AssistedReviewVerdictSchema",
+        "AssistedReviewVerdict",
+        "GuardrailDecision",
+        "AssistedReviewRunner",
+        "ExternalWriteGuardrailHost",
+        "ExternalWriteGuardrail"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/guardrail-service.ts`\n```ts\nexport const ASSISTED_REVIEW_TIMEOUT_MS = 60_000 // L15\nexport const MAX_CONSECUTIVE_GUARDRAIL_DENIES = 3 // L16\nexport const AssistedReviewVerdictSchema = z.object({ // L21\nexport type AssistedReviewVerdict = z.infer<typeof AssistedReviewVerdictSchema> // L27\nexport type GuardrailDecision = // L29\nexport type AssistedReviewRunner = ( // L34\nexport interface ExternalWriteGuardrailHost { // L40\nexport class ExternalWriteGuardrail { // L48\n```",
+      "lines": 543,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/hook-runner.ts": {
+      "mtimeMs": 1796556023340.553,
+      "size": 19106,
+      "ext": ".ts",
+      "exports": [
+        "MAX_HOOK_DIAGNOSTIC_CHARS",
+        "MAX_SESSION_START_BYTES",
+        "DEFAULT_MAX_STOP_CONTINUATIONS",
+        "HookRunnerOptions",
+        "PreToolHookResult",
+        "PostToolHookResult",
+        "StopHookResult",
+        "matchesHookToolName",
+        "HookRunner"
+      ],
+      "imports": [
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "./procwatch.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "MAX_HOOK_DIAGNOSTIC_CHARS",
+        "MAX_SESSION_START_BYTES",
+        "DEFAULT_MAX_STOP_CONTINUATIONS",
+        "HookRunnerOptions",
+        "PreToolHookResult",
+        "PostToolHookResult",
+        "StopHookResult",
+        "RawCommandExecution",
+        "matchesHookToolName",
+        "HookRunner"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/hook-runner.ts`\n```ts\nexport const MAX_HOOK_DIAGNOSTIC_CHARS = 1000 // L15\nexport const MAX_SESSION_START_BYTES = 2048 // L16\nexport const DEFAULT_MAX_STOP_CONTINUATIONS = 3 // L17\nexport interface HookRunnerOptions { // L27\nexport interface PreToolHookResult { // L40\nexport interface PostToolHookResult { // L47\nexport interface StopHookResult { // L52\ninterface RawCommandExecution { // L57\nexport function matchesHookToolName( // L102\nexport class HookRunner { // L129\n```",
+      "lines": 527,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/hybrid-executor.ts": {
-      "mtimeMs": 1795535747726.2676,
-      "size": 24199,
+      "mtimeMs": 1796744823257.7515,
+      "size": 44341,
       "ext": ".ts",
       "exports": [
         "isTransientError",
@@ -1616,7 +2815,14 @@
         "node:path",
         "./async-jobs.js",
         "./byom.js",
+        "./credentials.js",
+        "./guardrail-service.js",
+        "./fast-tools/index.js",
+        "./mcp-client.js",
         "./native-bridge.js",
+        "./procwatch.js",
+        "./stage-coordinator.js",
+        "./zhifangsi-hub-guard.js",
         "./runners/dsh-cli.js",
         "./runners/openai-compat.js",
         "./worktree.js"
@@ -1628,27 +2834,60 @@
         "HybridExecutor",
         "buildTriggerPayload"
       ],
-      "skeleton": "### 📄 `packages/executor/src/hybrid-executor.ts`\n```ts\nexport function isTransientError(error: unknown): boolean { // L25\nexport interface HybridExecutorHost { // L32\nexport class HybridExecutor implements Executor { // L48\nexport function buildTriggerPayload(trigger: Trigger) { // L533\n```",
-      "lines": 536,
+      "skeleton": "### 📄 `packages/executor/src/hybrid-executor.ts`\n```ts\nexport function isTransientError(error: unknown): boolean { // L34\nexport interface HybridExecutorHost { // L42\nexport class HybridExecutor implements Executor { // L64\nexport function buildTriggerPayload(trigger: Trigger) { // L955\n```",
+      "lines": 958,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/index.ts": {
-      "mtimeMs": 1794845471389.2432,
-      "size": 301,
+      "mtimeMs": 1796744823413.394,
+      "size": 720,
       "ext": ".ts",
       "exports": [],
       "imports": [],
       "inherits": [],
       "symbols": [],
       "skeleton": null,
-      "lines": 10,
+      "lines": 21,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/mcp-client.ts": {
+      "mtimeMs": 1796523700447.6506,
+      "size": 18999,
+      "ext": ".ts",
+      "exports": [
+        "McpToolAnnotations",
+        "ExternalMcpToolInfo",
+        "ExternalMcpServerSummary",
+        "ExternalMcpHub"
+      ],
+      "imports": [
+        "node:child_process",
+        "@superagent/core"
+      ],
+      "inherits": [
+        "McpTransportClient",
+        "McpTransportClient"
+      ],
+      "symbols": [
+        "McpToolAnnotations",
+        "ExternalMcpToolInfo",
+        "ExternalMcpServerSummary",
+        "PendingRequest",
+        "McpTransportClient",
+        "StdioMcpClient",
+        "HttpMcpClient",
+        "ExternalMcpHub"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/mcp-client.ts`\n```ts\nexport interface McpToolAnnotations { // L5\nexport interface ExternalMcpToolInfo { // L10\nexport interface ExternalMcpServerSummary { // L17\ninterface PendingRequest { // L28\ninterface McpTransportClient { // L34\nclass StdioMcpClient implements McpTransportClient { // L105\nclass HttpMcpClient implements McpTransportClient { // L304\nexport class ExternalMcpHub { // L388\n```",
+      "lines": 520,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/native-bridge.ts": {
-      "mtimeMs": 1794845460310.6665,
-      "size": 2534,
+      "mtimeMs": 1796523700449.1538,
+      "size": 3538,
       "ext": ".ts",
       "exports": [
         "PendingNativeAssignment",
@@ -1663,60 +2902,101 @@
         "NativeIdeBridge"
       ],
       "skeleton": "### 📄 `packages/executor/src/native-bridge.ts`\n```ts\nexport interface PendingNativeAssignment { // L4\nexport class NativeIdeBridge { // L14\n```",
-      "lines": 74,
+      "lines": 96,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/procwatch.ts": {
+      "mtimeMs": 1796523700451.163,
+      "size": 7213,
+      "ext": ".ts",
+      "exports": [
+        "StopReason",
+        "StoppedError",
+        "isStoppedError",
+        "formatDurationMs",
+        "sameCounter",
+        "FoldingLineBufferOptions",
+        "FoldingLineBuffer"
+      ],
+      "imports": [
+        "node:child_process",
+        "node:util"
+      ],
+      "inherits": [],
+      "symbols": [
+        "StopReason",
+        "StoppedError",
+        "isStoppedError",
+        "formatDurationMs",
+        "sameCounter",
+        "FoldingLineBufferOptions",
+        "FoldingLineBuffer"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/procwatch.ts`\n```ts\nexport type StopReason = 'stalled' | 'timeout' // L7\nexport class StoppedError extends Error { // L13\nexport function isStoppedError(error: unknown): error is StoppedError { // L32\nexport function formatDurationMs(ms: number): string { // L37\nexport function sameCounter(previous: string, current: string): boolean { // L51\nexport interface FoldingLineBufferOptions { // L59\nexport class FoldingLineBuffer { // L69\n```",
+      "lines": 217,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/runners/dsh-cli.ts": {
-      "mtimeMs": 1794845455397.9426,
-      "size": 2405,
+      "mtimeMs": 1796523700453.1624,
+      "size": 6208,
       "ext": ".ts",
       "exports": [
+        "DshCliRunnerOptions",
         "DshCliRunner"
       ],
       "imports": [
         "node:child_process",
         "node:readline",
+        "@superagent/core",
+        "../procwatch.js",
         "./types.js"
       ],
       "inherits": [],
       "symbols": [
+        "DshCliRunnerOptions",
         "DshCliRunner"
       ],
-      "skeleton": "### 📄 `packages/executor/src/runners/dsh-cli.ts`\n```ts\nexport class DshCliRunner implements WorkerRunner { // L6\n```",
-      "lines": 67,
+      "skeleton": "### 📄 `packages/executor/src/runners/dsh-cli.ts`\n```ts\nexport interface DshCliRunnerOptions { // L8\nexport class DshCliRunner implements WorkerRunner { // L15\n```",
+      "lines": 155,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/runners/openai-compat.ts": {
-      "mtimeMs": 1795803044679.4417,
-      "size": 16184,
+      "mtimeMs": 1796744823097.2136,
+      "size": 56154,
       "ext": ".ts",
       "exports": [
         "OpenAICompatRunner"
       ],
       "imports": [
-        "@superagent/core",
-        "./types.js"
+        "node:perf_hooks",
+        "../hook-runner.js",
+        "../mcp-client.js"
       ],
       "inherits": [],
       "symbols": [
         "ChatMessage",
         "OpenAICompatRunner"
       ],
-      "skeleton": "### 📄 `packages/executor/src/runners/openai-compat.ts`\n```ts\ninterface ChatMessage { // L5\nexport class OpenAICompatRunner implements WorkerRunner { // L163\n```",
-      "lines": 384,
+      "skeleton": "### 📄 `packages/executor/src/runners/openai-compat.ts`\n```ts\ninterface ChatMessage { // L23\nexport class OpenAICompatRunner implements WorkerRunner { // L425\n```",
+      "lines": 1349,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/runners/types.ts": {
-      "mtimeMs": 1795803030704.5212,
-      "size": 9304,
+      "mtimeMs": 1796819447629.9292,
+      "size": 18023,
       "ext": ".ts",
       "exports": [
         "LiveWorkerEvent",
         "WorkerExecutionBackend",
+        "ErrorHintMatch",
+        "ErrorHintLookup",
         "WorkerToolContext",
+        "WorkerRunTelemetry",
+        "WorkerRunResult",
         "WorkerRunContext",
         "WorkerRunner",
         "safeWorkspacePath",
@@ -1728,14 +3008,19 @@
       "imports": [
         "node:fs",
         "node:path",
-        "@superagent/core",
-        "../async-jobs.js"
+        "../async-jobs.js",
+        "../guardrail-service.js",
+        "../mcp-client.js"
       ],
       "inherits": [],
       "symbols": [
         "LiveWorkerEvent",
         "WorkerExecutionBackend",
+        "ErrorHintMatch",
+        "ErrorHintLookup",
         "WorkerToolContext",
+        "WorkerRunTelemetry",
+        "WorkerRunResult",
         "WorkerRunContext",
         "WorkerRunner",
         "safeWorkspacePath",
@@ -1744,14 +3029,14 @@
         "InMemoryTranscriptStore",
         "FileTranscriptStore"
       ],
-      "skeleton": "### 📄 `packages/executor/src/runners/types.ts`\n```ts\nexport type LiveWorkerEvent = // L7\nexport interface WorkerExecutionBackend { // L11\nexport interface WorkerToolContext { // L24\nexport interface WorkerRunContext extends WorkerToolContext { // L37\nexport interface WorkerRunner { // L48\nexport function safeWorkspacePath(root: string, relOrAbs: string): string { // L53\nexport function createLocalExecutionBackend(directory: string, jobs: AsyncJobManager): WorkerExecutionBackend { // L62\nexport class LiveWorkerSession { // L113\nexport class InMemoryTranscriptStore implements TranscriptProvider { // L161\nexport class FileTranscriptStore implements TranscriptProvider { // L181\n```",
-      "lines": 232,
+      "skeleton": "### 📄 `packages/executor/src/runners/types.ts`\n```ts\nexport type LiveWorkerEvent = // L19\nexport interface WorkerExecutionBackend { // L23\nexport interface ErrorHintMatch { // L43\nexport type ErrorHintLookup = (errorText: string, ticketId: string, workspaceDir?: string) => ErrorHintMatch | undefined // L48\nexport interface WorkerToolContext { // L50\nexport interface WorkerRunTelemetry { // L68\nexport interface WorkerRunResult { // L78\nexport interface WorkerRunContext extends WorkerToolContext { // L84\nexport interface WorkerRunner { // L99\nexport function safeWorkspacePath(root: string, relOrAbs: string): string { // L119\nexport function createLocalExecutionBackend( // L174\nexport class LiveWorkerSession { // L268\nexport class InMemoryTranscriptStore implements TranscriptProvider { // L346\nexport class FileTranscriptStore implements TranscriptProvider { // L372\n```",
+      "lines": 443,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/src/shim.ts": {
-      "mtimeMs": 1794845375416.2356,
-      "size": 5969,
+      "mtimeMs": 1796523700457.1633,
+      "size": 6126,
       "ext": ".ts",
       "exports": [
         "workerBin",
@@ -1785,9 +3070,36 @@
       "dependencies": [],
       "dependents": []
     },
+    "packages/executor/src/stage-coordinator.ts": {
+      "mtimeMs": 1796744772857.431,
+      "size": 25238,
+      "ext": ".ts",
+      "exports": [
+        "DEFAULT_MAX_STAGE_REWORKS",
+        "StageCoordinator"
+      ],
+      "imports": [
+        "node:child_process",
+        "node:fs",
+        "node:path",
+        "./runners/types.js",
+        "./zhifangsi-gate.js",
+        "./zhifangsi-hub-guard.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "DEFAULT_MAX_STAGE_REWORKS",
+        "MutatingBackendTracker",
+        "StageCoordinator"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/stage-coordinator.ts`\n```ts\nexport const DEFAULT_MAX_STAGE_REWORKS = 2 // L19\ninterface MutatingBackendTracker { // L22\nexport class StageCoordinator { // L154\n```",
+      "lines": 576,
+      "dependencies": [],
+      "dependents": []
+    },
     "packages/executor/src/worktree.ts": {
-      "mtimeMs": 1795098750973.4075,
-      "size": 3315,
+      "mtimeMs": 1796529599115.626,
+      "size": 9089,
       "ext": ".ts",
       "exports": [
         "WorktreeNameSchema",
@@ -1813,13 +3125,110 @@
         "ticketEnvVariables"
       ],
       "skeleton": "### 📄 `packages/executor/src/worktree.ts`\n```ts\nexport const WorktreeNameSchema = z.string() // L13\nexport function executionRoot(settings: Pick<Settings, 'executor'>, stateDir: string): string { // L17\nexport function ticketWorktreeName(requestedName: string | undefined, ticketId: string): string { // L21\nexport function ticketEnvVariables(ticket: Ticket, stateDir: string, settings: Settings): Record<string, string | undefined> { // L26\n```",
-      "lines": 78,
+      "lines": 214,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/zhifangsi-gate.ts": {
+      "mtimeMs": 1796523700461.1626,
+      "size": 7900,
+      "ext": ".ts",
+      "exports": [
+        "ZhifangsiCliExecResult",
+        "ZhifangsiCliExecutor",
+        "ZhifangsiGateParams",
+        "ZhifangsiGateReport",
+        "ZhifangsiGateRunner"
+      ],
+      "imports": [
+        "node:child_process",
+        "node:util",
+        "@superagent/core"
+      ],
+      "inherits": [],
+      "symbols": [
+        "ZhifangsiCliExecResult",
+        "ZhifangsiCliExecutor",
+        "ZhifangsiGateParams",
+        "ZhifangsiGateReport",
+        "ZhifangsiGateRunner",
+        "RawCheckJson",
+        "RawImpactJson"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/zhifangsi-gate.ts`\n```ts\nexport interface ZhifangsiCliExecResult { // L11\nexport type ZhifangsiCliExecutor = ( // L17\nexport interface ZhifangsiGateParams { // L23\nexport interface ZhifangsiGateReport { // L33\nexport type ZhifangsiGateRunner = (params: ZhifangsiGateParams) => Promise<ZhifangsiGateReport> // L43\ninterface RawCheckJson { // L83\ninterface RawImpactJson { // L103\n```",
+      "lines": 219,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/src/zhifangsi-hub-guard.ts": {
+      "mtimeMs": 1796525216191.1836,
+      "size": 3378,
+      "ext": ".ts",
+      "exports": [
+        "HubCollision",
+        "HubCollisionGuardPort",
+        "HubCollisionTracker",
+        "formatHubCollisionNote"
+      ],
+      "imports": [
+        "node:path"
+      ],
+      "inherits": [],
+      "symbols": [
+        "HubCollision",
+        "HubCollisionGuardPort",
+        "HubCollisionTracker",
+        "formatHubCollisionNote"
+      ],
+      "skeleton": "### 📄 `packages/executor/src/zhifangsi-hub-guard.ts`\n```ts\nexport interface HubCollision { // L7\nexport interface HubCollisionGuardPort { // L12\nexport class HubCollisionTracker implements HubCollisionGuardPort { // L27\nexport function formatHubCollisionNote(ticketId: string, collisions: readonly HubCollision[]): string { // L92\n```",
+      "lines": 96,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/tests/credentials-speaker.spec.ts": {
+      "mtimeMs": 1796523700464.1624,
+      "size": 10156,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:util",
+        "@superagent/daemon"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 232,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/tests/customizations-mcp.spec.ts": {
+      "mtimeMs": 1796523700466.1628,
+      "size": 16456,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:child_process",
+        "node:http",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 375,
       "dependencies": [],
       "dependents": []
     },
     "packages/executor/tests/executor.spec.ts": {
-      "mtimeMs": 1795803316500.2522,
-      "size": 19167,
+      "mtimeMs": 1796523700467.1626,
+      "size": 19644,
       "ext": ".ts",
       "exports": [],
       "imports": [
@@ -1836,9 +3245,146 @@
       "dependencies": [],
       "dependents": []
     },
+    "packages/executor/tests/fast-tools.spec.ts": {
+      "mtimeMs": 1796819404762.1035,
+      "size": 30673,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "node:child_process",
+        "node:http",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "vitest"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 755,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/tests/guardrail-procwatch.spec.ts": {
+      "mtimeMs": 1796523700469.163,
+      "size": 12261,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "@superagent/daemon"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 291,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/tests/hooks-pruning.spec.ts": {
+      "mtimeMs": 1796556084648.9128,
+      "size": 17954,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 437,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/tests/phase4-replay-byom.spec.ts": {
+      "mtimeMs": 1796523700471.1624,
+      "size": 16127,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "vitest",
+        "@superagent/core",
+        "@superagent/daemon"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 357,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/tests/stage-pipeline.spec.ts": {
+      "mtimeMs": 1796525021607.0417,
+      "size": 23623,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "@superagent/daemon",
+        "@superagent/core"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 586,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/tests/zhifangsi-gate.spec.ts": {
+      "mtimeMs": 1796523700473.8184,
+      "size": 8719,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "../src/stage-coordinator.js",
+        "../src/zhifangsi-gate.js",
+        "../src/runners/types.js"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 214,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/executor/tests/zhifangsi-hub-guard.spec.ts": {
+      "mtimeMs": 1796525216204.1843,
+      "size": 1420,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "../src/zhifangsi-hub-guard.js"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 29,
+      "dependencies": [],
+      "dependents": []
+    },
     "packages/panel/src/client-script.ts": {
-      "mtimeMs": 1795536463978.6316,
-      "size": 40601,
+      "mtimeMs": 1796819732419.5833,
+      "size": 61912,
       "ext": ".ts",
       "exports": [
         "buildPanelClientScript"
@@ -1849,13 +3395,13 @@
         "buildPanelClientScript"
       ],
       "skeleton": "### 📄 `packages/panel/src/client-script.ts`\n```ts\nexport function buildPanelClientScript(apiBase = ''): string { // L2\n```",
-      "lines": 722,
+      "lines": 963,
       "dependencies": [],
       "dependents": []
     },
     "packages/panel/src/index.ts": {
-      "mtimeMs": 1795096701721.732,
-      "size": 877,
+      "mtimeMs": 1796523700481.8196,
+      "size": 902,
       "ext": ".ts",
       "exports": [
         "renderPanelHtml"
@@ -1874,8 +3420,8 @@
       "dependents": []
     },
     "packages/panel/src/styles.ts": {
-      "mtimeMs": 1795536458962.8174,
-      "size": 3769,
+      "mtimeMs": 1796523700482.8196,
+      "size": 3900,
       "ext": ".ts",
       "exports": [
         "PANEL_CSS"
@@ -1890,9 +3436,50 @@
       "dependencies": [],
       "dependents": []
     },
+    "packages/sources/src/clarify-router.ts": {
+      "mtimeMs": 1796523700487.8193,
+      "size": 14597,
+      "ext": ".ts",
+      "exports": [
+        "CLARIFY_CONFIDENCE_THRESHOLD",
+        "NumberedClarifyAnswer",
+        "parseNumberedClarifyAnswers",
+        "FrozenDraftCard",
+        "DraftActionResult",
+        "FrozenDraftManager",
+        "ClarifyRecordedAnswer",
+        "ClarifySession",
+        "ClarifyClassification",
+        "ClarifyClassifier",
+        "ClarifyRouteOutcome",
+        "ClarifySessionRouter"
+      ],
+      "imports": [
+        "@superagent/core"
+      ],
+      "inherits": [],
+      "symbols": [
+        "CLARIFY_CONFIDENCE_THRESHOLD",
+        "NumberedClarifyAnswer",
+        "parseNumberedClarifyAnswers",
+        "FrozenDraftCard",
+        "DraftActionResult",
+        "FrozenDraftManager",
+        "ClarifyRecordedAnswer",
+        "ClarifySession",
+        "ClarifyClassification",
+        "ClarifyClassifier",
+        "ClarifyRouteOutcome",
+        "ClarifySessionRouter"
+      ],
+      "skeleton": "### 📄 `packages/sources/src/clarify-router.ts`\n```ts\nexport const CLARIFY_CONFIDENCE_THRESHOLD = 0.75 // L7\nexport interface NumberedClarifyAnswer { // L16\nexport function parseNumberedClarifyAnswers(text: string, questionCount: number): NumberedClarifyAnswer[] | null { // L25\nexport interface FrozenDraftCard { // L54\nexport type DraftActionResult = // L67\nexport class FrozenDraftManager { // L76\nexport interface ClarifyRecordedAnswer { // L156\nexport interface ClarifySession { // L163\nexport interface ClarifyClassification { // L180\nexport type ClarifyClassifier = (input: { // L187\nexport type ClarifyRouteOutcome = // L196\nexport class ClarifySessionRouter { // L207\n```",
+      "lines": 399,
+      "dependencies": [],
+      "dependents": []
+    },
     "packages/sources/src/commands.ts": {
-      "mtimeMs": 1794845220348.424,
-      "size": 3930,
+      "mtimeMs": 1796523700488.819,
+      "size": 4022,
       "ext": ".ts",
       "exports": [
         "CliError",
@@ -1919,8 +3506,8 @@
       "dependents": []
     },
     "packages/sources/src/contract.ts": {
-      "mtimeMs": 1795535979521.896,
-      "size": 5750,
+      "mtimeMs": 1796523700489.819,
+      "size": 5917,
       "ext": ".ts",
       "exports": [
         "Localized",
@@ -1970,14 +3557,49 @@
         "SourceKind",
         "SourceInstance"
       ],
-      "skeleton": "### 📄 `packages/sources/src/contract.ts`\n```ts\nexport interface Localized { zh: string; en: string } // L9\ninterface FieldBase { key: string; label: Localized; hint?: Localized; advanced?: true } // L11\nexport type FieldSpec = // L12\nexport interface VariableSpec { key: string; description: Localized } // L20\nexport interface EnvironmentInput<C> { deployment: DeploymentAccounts; config: C; trigger?: Trigger } // L21\nexport interface AdmissionRowView { id: string; label: Localized | string; note: Localized; cells: { listedUnaddressed: boolean; unlistedAddressed: boolean; unlistedUnaddressed: boolean } } // L22\nexport interface SourcePolicyPart<P extends Record<string, unknown> = Record<string, unknown>> { // L24\nexport interface ChannelLink { url: string; label: Localized; triggerId?: string } // L33\nexport interface SourceChannel<C> { // L34\nexport interface ContextMessage { // L40\nexport type ContextPartName = 'thread' | 'root' | 'parent' // L44\nexport interface ContextPart { messages: ContextMessage[]; next?: string | undefined; body: Record<string, unknown>; status?: string } // L45\nexport interface ThreadContext<C> { // L47\nexport interface TriggerContext { // L53\nexport interface ThreadDescription { label?: string; url?: string; facts?: Record<string, ThreadFact | null> } // L59\nexport interface SourceContext { // L61\nexport interface SourceHost { // L93\nexport interface SourceLifecycle { // L97\nexport interface SourceKind<C extends Record<string, unknown> = Record<string, unknown>> { // L103\nexport interface SourceInstance<C extends Record<string, unknown> = Record<string, unknown>> { // L122\n```",
+      "skeleton": "### 📄 `packages/sources/src/contract.ts`\n```ts\nexport interface Localized { zh: string; en: string } // L9\ninterface FieldBase { key: string; label: Localized; hint?: Localized; advanced?: true } // L11\nexport type FieldSpec = // L12\nexport interface VariableSpec { key: string; description: Localized } // L20\nexport interface EnvironmentInput<C> { deployment: DeploymentAccounts; config: C; trigger?: Trigger } // L21\nexport interface AdmissionRowView { id: string; label: Localized | string; note: Localized; cells: { listedUnaddressed: boolean; unlistedAddressed: boolean; unlistedUnaddressed: boolean } } // L22\nexport interface SourcePolicyPart<P extends Record<string, unknown> = Record<string, unknown>> { // L24\nexport interface ChannelLink { url: string; label: Localized; triggerId?: string } // L33\nexport interface SourceChannel<C> { // L34\nexport interface ContextMessage { // L41\nexport type ContextPartName = 'thread' | 'root' | 'parent' // L45\nexport interface ContextPart { messages: ContextMessage[]; next?: string | undefined; body: Record<string, unknown>; status?: string } // L46\nexport interface ThreadContext<C> { // L48\nexport interface TriggerContext { // L54\nexport interface ThreadDescription { label?: string; url?: string; facts?: Record<string, ThreadFact | null> } // L60\nexport interface SourceContext { // L62\nexport interface SourceHost { // L94\nexport interface SourceLifecycle { // L98\nexport interface SourceKind<C extends Record<string, unknown> = Record<string, unknown>> { // L104\nexport interface SourceInstance<C extends Record<string, unknown> = Record<string, unknown>> { // L123\n```",
+      "lines": 129,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/sources/src/delivery-policy.ts": {
+      "mtimeMs": 1796523700490.819,
+      "size": 5213,
+      "ext": ".ts",
+      "exports": [
+        "ChannelIdempotency",
+        "FEISHU_UUID_RETRY_WINDOW_MS",
+        "MAX_DEFINITE_UNSENT_RETRIES",
+        "DEFAULT_INBOUND_ACK_DEADLINE_MS",
+        "DeliveryOutcomeUnknownError",
+        "InboundAckTimeoutError",
+        "isDeliveryOutcomeUnknownError",
+        "retryBackoffMs",
+        "DeliveryFailureResolution",
+        "classifyDeliveryFailure"
+      ],
+      "imports": [],
+      "inherits": [],
+      "symbols": [
+        "ChannelIdempotency",
+        "FEISHU_UUID_RETRY_WINDOW_MS",
+        "MAX_DEFINITE_UNSENT_RETRIES",
+        "DEFAULT_INBOUND_ACK_DEADLINE_MS",
+        "DeliveryOutcomeUnknownError",
+        "InboundAckTimeoutError",
+        "isDeliveryOutcomeUnknownError",
+        "retryBackoffMs",
+        "DeliveryFailureResolution",
+        "classifyDeliveryFailure"
+      ],
+      "skeleton": "### 📄 `packages/sources/src/delivery-policy.ts`\n```ts\nexport type ChannelIdempotency = 'uuid-window' | 'none' // L6\nexport const FEISHU_UUID_RETRY_WINDOW_MS = 55 * 60_000 // L9\nexport const MAX_DEFINITE_UNSENT_RETRIES = 3 // L10\nexport const DEFAULT_INBOUND_ACK_DEADLINE_MS = 2500 // L11\nexport class DeliveryOutcomeUnknownError extends Error { // L17\nexport class InboundAckTimeoutError extends Error { // L26\nexport function isDeliveryOutcomeUnknownError(error: unknown): boolean { // L35\nexport function retryBackoffMs(attempt: number): number { // L42\nexport type DeliveryFailureResolution = // L48\nexport function classifyDeliveryFailure(params: { // L57\n```",
       "lines": 128,
       "dependencies": [],
       "dependents": []
     },
     "packages/sources/src/feishu-source.ts": {
-      "mtimeMs": 1795097270803.2192,
-      "size": 8918,
+      "mtimeMs": 1796523700492.818,
+      "size": 9458,
       "ext": ".ts",
       "exports": [
         "FEISHU_SOURCE",
@@ -1991,7 +3613,8 @@
         "zod",
         "@superagent/core",
         "./commands.js",
-        "./contract.js"
+        "./contract.js",
+        "./delivery-policy.js"
       ],
       "inherits": [],
       "symbols": [
@@ -2002,14 +3625,14 @@
         "normalizeFeishuTrigger",
         "createFeishuSource"
       ],
-      "skeleton": "### 📄 `packages/sources/src/feishu-source.ts`\n```ts\nexport const FEISHU_SOURCE = 'feishu' // L7\nexport const FeishuConfigSchema = z.object({ // L9\nexport type FeishuConfig = z.infer<typeof FeishuConfigSchema> // L18\nexport const FeishuPolicySchema = z.object({ // L20\nexport function normalizeFeishuTrigger(msg: z.infer<typeof FeishuMessageSchema>, chatId: string, botId?: string): Trigger { // L38\nexport function createFeishuSource(): SourceKind<FeishuConfig> { // L70\n```",
-      "lines": 193,
+      "skeleton": "### 📄 `packages/sources/src/feishu-source.ts`\n```ts\nexport const FEISHU_SOURCE = 'feishu' // L8\nexport const FeishuConfigSchema = z.object({ // L10\nexport type FeishuConfig = z.infer<typeof FeishuConfigSchema> // L19\nexport const FeishuPolicySchema = z.object({ // L21\nexport function normalizeFeishuTrigger(msg: z.infer<typeof FeishuMessageSchema>, chatId: string, botId?: string): Trigger { // L39\nexport function createFeishuSource(): SourceKind<FeishuConfig> { // L77\n```",
+      "lines": 204,
       "dependencies": [],
       "dependents": []
     },
     "packages/sources/src/github-source.ts": {
-      "mtimeMs": 1795613898761.6226,
-      "size": 12303,
+      "mtimeMs": 1796523700493.8186,
+      "size": 12587,
       "ext": ".ts",
       "exports": [
         "GITHUB_SOURCE",
@@ -2043,8 +3666,8 @@
       "dependents": []
     },
     "packages/sources/src/index.ts": {
-      "mtimeMs": 1794845319399.1426,
-      "size": 869,
+      "mtimeMs": 1796523700495.1912,
+      "size": 1117,
       "ext": ".ts",
       "exports": [
         "createBuiltinSources"
@@ -2054,20 +3677,21 @@
         "./github-source.js",
         "./local-ide.js",
         "./local-watch.js",
+        "./webhook-source.js",
         "./contract.js"
       ],
       "inherits": [],
       "symbols": [
         "createBuiltinSources"
       ],
-      "skeleton": "### 📄 `packages/sources/src/index.ts`\n```ts\nexport function createBuiltinSources(): SourceKind[] { // L16\n```",
-      "lines": 25,
+      "skeleton": "### 📄 `packages/sources/src/index.ts`\n```ts\nexport function createBuiltinSources(): SourceKind[] { // L20\n```",
+      "lines": 30,
       "dependencies": [],
       "dependents": []
     },
     "packages/sources/src/local-ide.ts": {
-      "mtimeMs": 1795097275365.0256,
-      "size": 4314,
+      "mtimeMs": 1796523700496.1953,
+      "size": 4426,
       "ext": ".ts",
       "exports": [
         "IDE_SOURCE",
@@ -2099,13 +3723,15 @@
       "dependents": []
     },
     "packages/sources/src/local-watch.ts": {
-      "mtimeMs": 1795613883838.6384,
-      "size": 12119,
+      "mtimeMs": 1796525460905.0881,
+      "size": 17122,
       "ext": ".ts",
       "exports": [
         "LOCAL_GIT_SOURCE",
         "CRON_SOURCE",
         "LocalGitConfigSchema",
+        "ZhifangsiDiffSignal",
+        "ZhifangsiDiffProber",
         "LocalGitConfig",
         "LocalPolicySchema",
         "isIgnoredLocalPath",
@@ -2117,8 +3743,10 @@
         "createCronSource"
       ],
       "imports": [
+        "node:child_process",
         "node:fs",
         "node:path",
+        "node:util",
         "zod",
         "@superagent/core",
         "./contract.js"
@@ -2128,6 +3756,8 @@
         "LOCAL_GIT_SOURCE",
         "CRON_SOURCE",
         "LocalGitConfigSchema",
+        "ZhifangsiDiffSignal",
+        "ZhifangsiDiffProber",
         "LocalGitConfig",
         "LocalPolicySchema",
         "isIgnoredLocalPath",
@@ -2138,14 +3768,14 @@
         "cronMatches",
         "createCronSource"
       ],
-      "skeleton": "### 📄 `packages/sources/src/local-watch.ts`\n```ts\nexport const LOCAL_GIT_SOURCE = 'local-git' // L8\nexport const CRON_SOURCE = 'cron' // L9\nexport const LocalGitConfigSchema = z.object({ // L13\nexport type LocalGitConfig = z.infer<typeof LocalGitConfigSchema> // L22\nexport const LocalPolicySchema = z.object({ // L24\nexport function isIgnoredLocalPath(relPath: string, excludeDirs: readonly string[]): boolean { // L31\nexport function createLocalGitSource(): SourceKind<LocalGitConfig> { // L37\nexport const CronJobSchema = z.object({ // L184\nexport const CronConfigSchema = z.object({ // L191\nexport type CronConfig = z.infer<typeof CronConfigSchema> // L195\nexport function cronMatches(expression: string, date: Date): boolean { // L212\nexport function createCronSource(): SourceKind<CronConfig> { // L223\n```",
-      "lines": 283,
+      "skeleton": "### 📄 `packages/sources/src/local-watch.ts`\n```ts\nexport const LOCAL_GIT_SOURCE = 'local-git' // L12\nexport const CRON_SOURCE = 'cron' // L13\nexport const LocalGitConfigSchema = z.object({ // L17\nexport interface ZhifangsiDiffSignal { // L28\nexport type ZhifangsiDiffProber = (workspace: string, baseSha: string) => Promise<ZhifangsiDiffSignal | undefined> // L37\nexport type LocalGitConfig = z.infer<typeof LocalGitConfigSchema> // L90\nexport const LocalPolicySchema = z.object({ // L92\nexport function isIgnoredLocalPath(relPath: string, excludeDirs: readonly string[]): boolean { // L99\nexport function createLocalGitSource(options?: { probeDiffDrift?: ZhifangsiDiffProber }): SourceKind<LocalGitConfig> { // L105\nexport const CronJobSchema = z.object({ // L287\nexport const CronConfigSchema = z.object({ // L294\nexport type CronConfig = z.infer<typeof CronConfigSchema> // L298\nexport function cronMatches(expression: string, date: Date): boolean { // L315\nexport function createCronSource(): SourceKind<CronConfig> { // L326\n```",
+      "lines": 386,
       "dependencies": [],
       "dependents": []
     },
     "packages/sources/src/outbox.ts": {
-      "mtimeMs": 1794845230286.1936,
-      "size": 2489,
+      "mtimeMs": 1796523700498.1956,
+      "size": 4098,
       "ext": ".ts",
       "exports": [
         "OutboxHost",
@@ -2154,6 +3784,7 @@
       "imports": [
         "./commands.js",
         "./contract.js",
+        "./delivery-policy.js",
         "./registry.js"
       ],
       "inherits": [],
@@ -2161,14 +3792,14 @@
         "OutboxHost",
         "Outbox"
       ],
-      "skeleton": "### 📄 `packages/sources/src/outbox.ts`\n```ts\nexport interface OutboxHost { // L12\nexport class Outbox implements OutboxPort { // L21\n```",
-      "lines": 58,
+      "skeleton": "### 📄 `packages/sources/src/outbox.ts`\n```ts\nexport interface OutboxHost { // L16\nexport class Outbox implements OutboxPort { // L25\n```",
+      "lines": 95,
       "dependencies": [],
       "dependents": []
     },
     "packages/sources/src/registry.ts": {
-      "mtimeMs": 1794845227119.7644,
-      "size": 4265,
+      "mtimeMs": 1796523700499.1956,
+      "size": 4663,
       "ext": ".ts",
       "exports": [
         "SourceRegistry"
@@ -2183,13 +3814,92 @@
         "SourceRegistry"
       ],
       "skeleton": "### 📄 `packages/sources/src/registry.ts`\n```ts\nexport class SourceRegistry implements SourceScope { // L9\n```",
-      "lines": 100,
+      "lines": 107,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/sources/src/webhook-source.ts": {
+      "mtimeMs": 1796523700500.1956,
+      "size": 7830,
+      "ext": ".ts",
+      "exports": [
+        "WEBHOOK_SOURCE",
+        "WebhookConfigSchema",
+        "WebhookConfig",
+        "WebhookPolicySchema",
+        "WebhookTriggerParams",
+        "createWebhookTrigger",
+        "isWebhookUrlAllowed",
+        "createWebhookSource"
+      ],
+      "imports": [
+        "node:crypto",
+        "zod",
+        "@superagent/core",
+        "./contract.js",
+        "./delivery-policy.js"
+      ],
+      "inherits": [],
+      "symbols": [
+        "WEBHOOK_SOURCE",
+        "WebhookConfigSchema",
+        "WebhookConfig",
+        "WebhookPolicySchema",
+        "WebhookTriggerParams",
+        "createWebhookTrigger",
+        "isWebhookUrlAllowed",
+        "createWebhookSource"
+      ],
+      "skeleton": "### 📄 `packages/sources/src/webhook-source.ts`\n```ts\nexport const WEBHOOK_SOURCE = 'webhook' // L8\nexport const WebhookConfigSchema = z.object({ // L10\nexport type WebhookConfig = z.infer<typeof WebhookConfigSchema> // L20\nexport const WebhookPolicySchema = z.object({ // L22\nexport interface WebhookTriggerParams { // L27\nexport function createWebhookTrigger(params: WebhookTriggerParams): Trigger { // L41\nexport function isWebhookUrlAllowed(urlStr: string, allowedHosts: readonly string[] = []): boolean { // L73\nexport function createWebhookSource(options: { fetchImpl?: typeof fetch } = {}): SourceKind<WebhookConfig> { // L96\n```",
+      "lines": 182,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/sources/tests/im-delivery-clarify.spec.ts": {
+      "mtimeMs": 1796523700502.1946,
+      "size": 10153,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "zod",
+        "@superagent/core",
+        "@superagent/daemon"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 251,
+      "dependencies": [],
+      "dependents": []
+    },
+    "packages/sources/tests/local-watch-drift.spec.ts": {
+      "mtimeMs": 1796525419386.3845,
+      "size": 3563,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "@superagent/core",
+        "../src/local-watch.js",
+        "../src/contract.js"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 94,
       "dependencies": [],
       "dependents": []
     },
     "packages/sources/tests/sources.spec.ts": {
-      "mtimeMs": 1795097140941.8198,
-      "size": 1998,
+      "mtimeMs": 1796523700503.1953,
+      "size": 2063,
       "ext": ".ts",
       "exports": [],
       "imports": [
@@ -2202,9 +3912,27 @@
       "dependencies": [],
       "dependents": []
     },
+    "packages/sources/tests/webhook-source.spec.ts": {
+      "mtimeMs": 1796523700504.1958,
+      "size": 5820,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:crypto",
+        "@superagent/core",
+        "../src/index.js"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 154,
+      "dependencies": [],
+      "dependents": []
+    },
     "packages/watchdog/src/index.ts": {
-      "mtimeMs": 1795803175677.59,
-      "size": 20742,
+      "mtimeMs": 1796523700511.1973,
+      "size": 22553,
       "ext": ".ts",
       "exports": [
         "DEFAULT_SEMANTIC_COOLDOWN_SECONDS",
@@ -2252,14 +3980,78 @@
         "WatchdogAuditOptions",
         "WatchdogController"
       ],
-      "skeleton": "### 📄 `packages/watchdog/src/index.ts`\n```ts\nexport const DEFAULT_SEMANTIC_COOLDOWN_SECONDS = 900 // L6\nexport interface WatchdogCooldownState { // L8\nexport interface DaemonStateSnapshot { // L13\nexport interface WatchdogByomNode { // L20\nexport interface WatchdogOutboxItem { // L29\nexport type WatchdogHealLevel = 'off' | 'safe' | 'full' // L37\nexport interface WatchdogFinding { // L39\nexport type WatchdogSemanticAction = // L58\nexport interface WatchdogSemanticPlan { // L64\nexport interface WatchdogReport { // L69\nexport function computeFindingsFingerprint(findings: readonly WatchdogFinding[]): string { // L83\nexport function classifyDaemonState(state: DaemonStateSnapshot): 0 | 1 | 2 | 3 { // L114\nexport function detectTicketAnomalies(tickets: readonly Ticket[], nowMs = Date.now(), stalledMinutes = 20): WatchdogFinding[] { // L124\nexport function detectThreadAnomalies(threads: readonly Thread[], nowMs = Date.now()): WatchdogFinding[] { // L162\nexport function detectByomAnomalies(tickets: readonly Ticket[], nodes: readonly WatchdogByomNode[]): WatchdogFinding[] { // L181\nexport function detectOutboxAnomalies(items: readonly WatchdogOutboxItem[]): WatchdogFinding[] { // L211\nexport interface WatchdogAuditOptions { // L238\nexport class WatchdogController { // L496\n```",
-      "lines": 528,
+      "skeleton": "### 📄 `packages/watchdog/src/index.ts`\n```ts\nexport const DEFAULT_SEMANTIC_COOLDOWN_SECONDS = 900 // L6\nexport interface WatchdogCooldownState { // L8\nexport interface DaemonStateSnapshot { // L13\nexport interface WatchdogByomNode { // L20\nexport interface WatchdogOutboxItem { // L29\nexport type WatchdogHealLevel = 'off' | 'safe' | 'full' // L37\nexport interface WatchdogFinding { // L39\nexport type WatchdogSemanticAction = // L58\nexport interface WatchdogSemanticPlan { // L64\nexport interface WatchdogReport { // L69\nexport function computeFindingsFingerprint(findings: readonly WatchdogFinding[]): string { // L83\nexport function classifyDaemonState(state: DaemonStateSnapshot): 0 | 1 | 2 | 3 { // L114\nexport function detectTicketAnomalies(tickets: readonly Ticket[], nowMs = Date.now(), stalledMinutes = 20): WatchdogFinding[] { // L124\nexport function detectThreadAnomalies(threads: readonly Thread[], nowMs = Date.now()): WatchdogFinding[] { // L162\nexport function detectByomAnomalies(tickets: readonly Ticket[], nodes: readonly WatchdogByomNode[]): WatchdogFinding[] { // L181\nexport function detectOutboxAnomalies(items: readonly WatchdogOutboxItem[]): WatchdogFinding[] { // L211\nexport interface WatchdogAuditOptions { // L249\nexport class WatchdogController { // L520\n```",
+      "lines": 552,
+      "dependencies": [],
+      "dependents": []
+    },
+    "tests/integration/attention-push.spec.ts": {
+      "mtimeMs": 1796819956024.1523,
+      "size": 8447,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "node:http",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "vitest",
+        "@superagent/core",
+        "@superagent/daemon",
+        "@superagent/executor"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 199,
+      "dependencies": [],
+      "dependents": []
+    },
+    "tests/integration/benchmark-doctor.spec.ts": {
+      "mtimeMs": 1796819868294.493,
+      "size": 11574,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:child_process",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "@superagent/daemon",
+        "@superagent/cli"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 296,
+      "dependencies": [],
+      "dependents": []
+    },
+    "tests/integration/customizations-e2e.spec.ts": {
+      "mtimeMs": 1796555986778.3933,
+      "size": 9953,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "@superagent/core",
+        "@superagent/daemon",
+        "@superagent/cli"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 232,
       "dependencies": [],
       "dependents": []
     },
     "tests/integration/e2e.spec.ts": {
-      "mtimeMs": 1795097146660.9465,
-      "size": 10866,
+      "mtimeMs": 1796820012157.2139,
+      "size": 11169,
       "ext": ".ts",
       "exports": [],
       "imports": [
@@ -2278,8 +4070,8 @@
       "dependents": []
     },
     "tests/integration/full-features.spec.ts": {
-      "mtimeMs": 1795803325682.4292,
-      "size": 28238,
+      "mtimeMs": 1796523700524.1968,
+      "size": 28891,
       "ext": ".ts",
       "exports": [],
       "imports": [
@@ -2300,8 +4092,8 @@
       "dependents": []
     },
     "tests/integration/protocol.spec.ts": {
-      "mtimeMs": 1795803328975.299,
-      "size": 20491,
+      "mtimeMs": 1796523700526.1956,
+      "size": 20954,
       "ext": ".ts",
       "exports": [],
       "imports": [
@@ -2324,9 +4116,50 @@
       "dependencies": [],
       "dependents": []
     },
+    "tests/integration/worker-blocking-recovery.spec.ts": {
+      "mtimeMs": 1796523700527.1958,
+      "size": 29055,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "vitest",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "@superagent/core",
+        "@superagent/daemon",
+        "@superagent/watchdog"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 664,
+      "dependencies": [],
+      "dependents": []
+    },
+    "tests/integration/yongle-native-bridge.spec.ts": {
+      "mtimeMs": 1796525337333.97,
+      "size": 12991,
+      "ext": ".ts",
+      "exports": [],
+      "imports": [
+        "node:fs",
+        "node:os",
+        "node:path",
+        "vitest",
+        "@superagent/executor",
+        "@superagent/daemon"
+      ],
+      "inherits": [],
+      "symbols": [],
+      "skeleton": null,
+      "lines": 334,
+      "dependencies": [],
+      "dependents": []
+    },
     "vitest.config.ts": {
-      "mtimeMs": 1794844641823.844,
-      "size": 1068,
+      "mtimeMs": 1796556218228.0225,
+      "size": 1115,
       "ext": ".ts",
       "exports": [],
       "imports": [
@@ -2336,7 +4169,7 @@
       "inherits": [],
       "symbols": [],
       "skeleton": null,
-      "lines": 22,
+      "lines": 23,
       "dependencies": [],
       "dependents": []
     }

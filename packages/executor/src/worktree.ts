@@ -1,8 +1,8 @@
 /** Isolated ticket worktree and execution environment provisioning. */
 import { execFile } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import { scrubChildEnvironment, type Settings, type Ticket } from '@superagent/core'
@@ -39,14 +39,49 @@ export function ticketEnvVariables(ticket: Ticket, stateDir: string, settings: S
   }
 }
 
-const UNTRACKED_CUSTOMIZATION_FILES = ['.mcp.json', '.vscode/mcp.json', 'CLAUDE.local.md'] as const
+const UNTRACKED_CUSTOMIZATION_FILES = [
+  '.mcp.json',
+  '.vscode/mcp.json',
+  'CLAUDE.local.md',
+  '.superagent/customizations.json',
+  '.superagent/hooks.json',
+  '.agents/hooks.json',
+  '.agent/hooks.json',
+  '.claude/settings.json',
+  '.claude/settings.local.json',
+] as const
 const UNTRACKED_CUSTOMIZATION_DIRS = ['.superagent', '.agents', '.agent', '.qoder/rules', '.cursor/rules', '.claude/skills'] as const
 const SKIP_SUPERAGENT_SUBDIRS = new Set(['state', 'work', 'logs', 'context', 'job-logs', 'transcripts', 'cache'])
+
+function resolveRealSafeLocal(p: string): string {
+  try {
+    return realpathSync.native ? realpathSync.native(p) : realpathSync(p)
+  } catch {
+    return resolve(p)
+  }
+}
+
+function isContainedInBase(baseDir: string, candidatePath: string): boolean {
+  const realBase = resolveRealSafeLocal(resolve(baseDir))
+  const realCand = resolveRealSafeLocal(resolve(candidatePath))
+  const normBase = process.platform === 'win32' ? realBase.toLowerCase() : realBase
+  const normCand = process.platform === 'win32' ? realCand.toLowerCase() : realCand
+  const rel = relative(normBase, normCand)
+  return !rel.startsWith('..') && !isAbsolute(rel)
+}
 
 function copyMissingRelativeFile(baseDir: string, targetDir: string, relPosix: string, copied: string[]): void {
   const src = join(baseDir, relPosix)
   const dst = join(targetDir, relPosix)
   if (!existsSync(src) || existsSync(dst)) return
+  try {
+    const st = lstatSync(src)
+    if (st.isSymbolicLink() && !isContainedInBase(baseDir, src)) return
+    if (!st.isFile() && !st.isSymbolicLink()) return
+    if (!isContainedInBase(baseDir, src)) return
+  } catch {
+    return
+  }
   mkdirSync(dirname(dst), { recursive: true })
   copyFileSync(src, dst)
   copied.push(relPosix)
@@ -55,9 +90,16 @@ function copyMissingRelativeFile(baseDir: string, targetDir: string, relPosix: s
 function copyMissingDirFiles(baseDir: string, targetDir: string, relDirPosix: string, copied: string[]): void {
   const srcRoot = join(baseDir, relDirPosix)
   if (!existsSync(srcRoot)) return
+  try {
+    const rootSt = lstatSync(srcRoot)
+    if (rootSt.isSymbolicLink() && !isContainedInBase(baseDir, srcRoot)) return
+  } catch {
+    return
+  }
 
   const walk = (curRel: string) => {
     const absCur = join(baseDir, curRel)
+    if (!isContainedInBase(baseDir, absCur)) return
     let entries
     try { entries = readdirSync(absCur, { withFileTypes: true }) } catch { return }
     for (const entry of entries) {
@@ -65,9 +107,13 @@ function copyMissingDirFiles(baseDir: string, targetDir: string, relDirPosix: st
         continue
       }
       const nextRel = `${curRel}/${entry.name}`
+      const absNext = join(baseDir, nextRel)
+      if (entry.isSymbolicLink() && !isContainedInBase(baseDir, absNext)) {
+        continue
+      }
       if (entry.isDirectory()) {
         walk(nextRel)
-      } else if (entry.isFile()) {
+      } else if (entry.isFile() || entry.isSymbolicLink()) {
         copyMissingRelativeFile(baseDir, targetDir, nextRel, copied)
       }
     }

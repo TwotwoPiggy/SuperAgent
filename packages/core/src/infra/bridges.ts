@@ -2,9 +2,17 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, relative, resolve } from 'node:path'
+import { delimiter, join, relative, resolve } from 'node:path'
 import type { GateFinding } from '../domain/gates.js'
 import type { Settings } from '../policy/policy.js'
+
+export interface BridgeDetection {
+  enabled: boolean
+  detected: boolean
+  pluginDir?: string
+  mcpConfigPath?: string
+  cliPath?: string
+}
 
 export interface EcosystemBridgeStatus {
   zhifangsi: {
@@ -23,6 +31,7 @@ export interface EcosystemBridgeStatus {
     levels?: string[]
   }
   sansheng: { enabled: boolean; detected: boolean; taskBoardPath?: string }
+  agyFast: BridgeDetection
 }
 
 function detectYongleMcpConfig(workspaceDir: string, home: string): { configured: boolean; mcpServerPath?: string } {
@@ -162,12 +171,77 @@ function probeZhifangsiStorage(
   return { detected: false }
 }
 
+function detectAgyFastBridge(
+  workspaceDir: string,
+  home: string,
+  enabled: boolean,
+): BridgeDetection {
+  const pluginCandidates = [
+    join(home, '.gemini', 'config', 'plugins', 'agy-fast'),
+    join(workspaceDir, '.agents', 'plugins', 'agy-fast'),
+  ]
+  const pluginDir = pluginCandidates.find(p => existsSync(p))
+
+  const mcpCandidates = [
+    join(home, '.gemini', 'antigravity', 'mcp_config.json'),
+    join(home, '.gemini', 'config', 'mcp_config.json'),
+    join(workspaceDir, '.vscode', 'mcp.json'),
+    join(workspaceDir, '.mcp.json'),
+    join(workspaceDir, '.superagent', 'mcp.json'),
+  ]
+  let mcpConfigPath: string | undefined
+  for (const filePath of mcpCandidates) {
+    const doc = readJsonSilent(filePath)
+    if (!doc) continue
+    const entries = (doc.mcpServers && typeof doc.mcpServers === 'object' && !Array.isArray(doc.mcpServers))
+      ? (doc.mcpServers as Record<string, unknown>)
+      : (doc.servers && typeof doc.servers === 'object' && !Array.isArray(doc.servers))
+        ? (doc.servers as Record<string, unknown>)
+        : undefined
+    if (!entries) continue
+    const matched = Object.entries(entries).some(([name, val]) => {
+      if (!/^agy[-_]?fast(?:[-_]?fast)?$/i.test(name)) return false
+      if (!val || typeof val !== 'object') return false
+      const rec = val as Record<string, unknown>
+      return rec.disabled !== true && rec.enabled !== false
+    })
+    if (matched) {
+      mcpConfigPath = filePath
+      break
+    }
+  }
+
+  let cliPath: string | undefined
+  const pathEnv = process.env.PATH ?? ''
+  if (pathEnv) {
+    const binNames = process.platform === 'win32'
+      ? ['agy-fast-mcp', 'agy-fast-mcp.cmd', 'agy-fast-mcp.exe', 'agy-fast-mcp.mjs']
+      : ['agy-fast-mcp']
+    for (const dir of pathEnv.split(delimiter).map(s => s.trim()).filter(Boolean)) {
+      const hit = binNames.map(bin => join(dir, bin)).find(candidate => existsSync(candidate))
+      if (hit) {
+        cliPath = hit
+        break
+      }
+    }
+  }
+
+  const detected = Boolean(pluginDir || mcpConfigPath || cliPath)
+  return {
+    enabled,
+    detected,
+    ...(pluginDir ? { pluginDir } : {}),
+    ...(mcpConfigPath ? { mcpConfigPath } : {}),
+    ...(cliPath ? { cliPath } : {}),
+  }
+}
+
 export function detectEcosystemBridges(
   workspaceDir: string,
-  settings?: Pick<Settings, 'bridges'>,
+  settings?: { bridges?: Partial<Settings['bridges']> },
   home = process.env.USERPROFILE || process.env.HOME || homedir(),
 ): EcosystemBridgeStatus {
-  const cfg = settings?.bridges ?? { zhifangsi: true, yongle: true, sansheng: true }
+  const cfg = { zhifangsi: true, yongle: true, sansheng: true, agyFast: true, ...settings?.bridges }
   const skillsRoot = join(home, '.gemini', 'antigravity', 'skills')
   const pluginsRoot = join(home, '.gemini', 'config', 'plugins')
 
@@ -261,21 +335,28 @@ export function detectEcosystemBridges(
       ...(levels.length ? { levels } : {}),
     },
     sansheng: { enabled: cfg.sansheng, detected: sanshengDetected, ...(existsSync(sanshengTask) ? { taskBoardPath: sanshengTask } : {}) },
+    agyFast: detectAgyFastBridge(workspaceDir, home, cfg.agyFast),
   }
 }
 
-export function buildWorkerBridgeGuidance(status: EcosystemBridgeStatus): string {
+export function buildWorkerBridgeGuidance(
+  status: EcosystemBridgeStatus,
+  enabled?: Partial<Settings['bridges']>,
+): string {
   const hints: string[] = []
-  if (status.zhifangsi.enabled && status.zhifangsi.detected) {
+  if ((enabled?.zhifangsi ?? true) && status.zhifangsi.enabled && status.zhifangsi.detected) {
     const target = status.zhifangsi.codebaseMapPath ?? status.zhifangsi.wikiDir ?? 'CODEBASE_MAP.md'
     hints.push(`- [zhifangsi] Before cross-module edits, inspect ${target} via \`superagent_read("zfs/index")\` / \`superagent_read("zfs/skeleton/<path>")\` (or \`zhifangsi_map\` / \`zhifangsi_check_invariants\` MCP tools) to preserve architecture boundaries.`)
   }
-  if (status.yongle.enabled && status.yongle.detected) {
+  if ((enabled?.yongle ?? true) && status.yongle.enabled && status.yongle.detected) {
     hints.push('- [yongle-dadian] Recall prior pitfalls via `superagent_read("yongle/search:<query>")` / `superagent_read("yongle/<level>/<id>")` (or `yongle_search` / `yongle_recall` MCP tools) before complex debugging; never mutate the formal knowledge base on speculative runs.')
   }
-  if (status.sansheng.enabled && status.sansheng.detected) {
+  if ((enabled?.sansheng ?? true) && status.sansheng.enabled && status.sansheng.detected) {
     const board = status.sansheng.taskBoardPath ?? '`.sansheng/TASK.md`'
     hints.push(`- [sansheng-liubu] Inspect ${board} via \`superagent_read("sansheng/board")\` / \`superagent_read("sansheng/<id>")\`, preserve existing \`@biz\`/\`@why\` anchors, and report outer Ticket progress via \`superagent_worker_report\`.`)
+  }
+  if ((enabled?.agyFast ?? true) && status.agyFast?.enabled && status.agyFast?.detected) {
+    hints.push('- [agy-fast] Batch >=2 searches or readonly git queries via `batch_search`, inspect large/multi-file targets with `quick_outline` first, apply multi-hunk/multi-file edits with `apply_edits` (inline `verify`), and run >=2 checks via `run_checks`; delegate >150k-token sessions or bulk image audits to a subagent returning text-only findings.')
   }
   return hints.join('\n')
 }
@@ -328,7 +409,7 @@ export function loadZhifangsiRepoCards(
 
 export function enrichWorkspacesWithZhifangsi<T extends { path: string }>(
   workspaces: readonly T[],
-  settings?: Pick<Settings, 'bridges'>,
+  settings?: { bridges?: Partial<Settings['bridges']> },
   home = process.env.USERPROFILE || process.env.HOME || homedir(),
 ): Array<T & { zhifangsi?: Omit<ZhifangsiRepoCard, 'repoPath' | 'name'> }> {
   if (!workspaces.length || settings?.bridges?.zhifangsi === false) {

@@ -1,9 +1,11 @@
-/** Shared types for dual-layer (global + project) Rules, Skills, and external MCP Servers. */
-import type { Rule, Settings } from '../policy/policy.js'
+/** Shared types for dual-layer (global + project) Rules, Skills, Hooks, and external MCP Servers. */
+import type { CustomizationsConfig, Rule, Settings } from '../policy/policy.js'
 import type { PromptConfig } from '../projection/prompts.js'
 
 export type CustomizationScope = 'global' | 'project'
 export type CustomizationRole = 'orchestrator' | 'worker'
+export type HookEventName = 'SessionStart' | 'PreToolUse' | 'PostToolUse' | 'Stop'
+export type HookSourceFormat = 'superagent' | 'antigravity' | 'claude'
 
 export interface ResolvedRuleFile {
   readonly id: string
@@ -50,15 +52,43 @@ export interface ResolvedMcpServer {
   readonly cachedToolSummaries?: readonly ResolvedMcpToolSummary[]
 }
 
+export interface ResolvedHookHandler {
+  readonly event: HookEventName
+  readonly matcher?: string
+  readonly type: 'command'
+  readonly command: string
+  readonly timeoutSeconds: number
+  readonly workingDir: string
+  readonly pluginRoot?: string
+}
+
+export interface ResolvedHookGroup {
+  readonly id: string
+  readonly name: string
+  readonly scope: CustomizationScope
+  readonly format: HookSourceFormat
+  readonly sourcePath: string
+  readonly enabled: boolean
+  readonly handlers: readonly ResolvedHookHandler[]
+}
+
+export interface ExecutionPruningHints {
+  readonly focusPaths?: readonly string[]
+  readonly allowSkills?: readonly string[]
+  readonly allowMcpServers?: readonly string[]
+}
+
 export interface ResolvedWorkspaceCustomizations {
   readonly workspaceDir?: string
   readonly worktreeDir?: string
   readonly homeDir: string
   readonly resolvedAt: string
+  readonly effectiveCustomizationsConfig: CustomizationsConfig
   readonly instructionRules: readonly ResolvedRuleFile[]
   readonly effectivePolicyRules: readonly Rule[]
   readonly skills: readonly ResolvedSkill[]
   readonly mcpServers: readonly ResolvedMcpServer[]
+  readonly hooks: readonly ResolvedHookGroup[]
   readonly warnings: readonly string[]
 }
 

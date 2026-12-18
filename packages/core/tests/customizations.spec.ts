@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  Prompts, Store, computeCatalogContextInjection, detectExternalMcpWrite, readResource,
-  readResolvedSkillFile, resolveCustomizations, clearCustomizationsCache,
+  Prompts, Store, clearCustomizationsCache, computeCatalogContextInjection, detectExternalMcpWrite,
+  extractCandidatePathsFromText, pruneCustomizationsForExecution, readResolvedSkillFile, readResource,
+  resolveCustomizations,
 } from '@superagent/core'
 
 function rmDirSafe(dir: string): void {
@@ -306,6 +307,178 @@ describe('@superagent/core dual-layer (global + project) Rules, Skills, and MCP 
       const workerBoard = await readResource({ store, prompts }, 'sansheng/board', 0, undefined, 'tkt_iso')
       expect(workerBoard.text).toContain('TASK-01')
       expect(workerBoard.text).not.toContain('Secret Workspace B')
+    } finally {
+      store.close()
+      rmDirSafe(root)
+    }
+  })
+
+  it('enforces dual-entry allowGlobal* wildcards with Deny-Wins while exempting project-local items', () => {
+    clearCustomizationsCache()
+    const root = mkdtempSync(join(tmpdir(), 'sa-cust-allowlist-'))
+    const homeDir = join(root, 'home')
+    const wsDir = join(root, 'repo')
+    try {
+      // Global items across skills, MCP, rules, and hooks
+      writeFile(join(homeDir, '.agents', 'skills', 'zhifangsi-map', 'SKILL.md'), '---\nname: zhifangsi-map\ndescription: Map\n---\n\nmap')
+      writeFile(join(homeDir, '.agents', 'skills', 'zhifangsi-check', 'SKILL.md'), '---\nname: zhifangsi-check\ndescription: Check\n---\n\ncheck')
+      writeFile(join(homeDir, '.agents', 'skills', 'photo-retouch', 'SKILL.md'), '---\nname: photo-retouch\ndescription: Photo\n---\n\nphoto')
+      writeFile(join(homeDir, '.superagent', 'mcp.json'), JSON.stringify({
+        mcpServers: {
+          lsp: { command: 'node', args: ['lsp.js'] },
+          xiaohongshu: { command: 'node', args: ['xhs.js'] },
+        },
+      }))
+      writeFile(join(homeDir, '.gemini', 'GEMINI.md'), 'Global Gemini rules')
+      writeFile(join(homeDir, '.superagent', 'rules', 'zhifangsi-guard.md'), 'Global zhifangsi rule')
+      writeFile(join(homeDir, '.gemini', 'config', 'hooks.json'), JSON.stringify({
+        'global-formatter': { PostToolUse: [{ matcher: '*', hooks: [{ command: 'echo fmt' }] }] },
+        'zhifangsi-hook': { PreToolUse: [{ matcher: 'write_file', hooks: [{ command: 'echo check' }] }] },
+      }))
+
+      // Project local items (must NEVER be stripped by allowGlobal*)
+      writeFile(join(wsDir, '.superagent', 'skills', 'repo-local-skill', 'SKILL.md'), '---\nname: repo-local-skill\ndescription: Local\n---\n\nlocal')
+      writeFile(join(wsDir, '.mcp.json'), JSON.stringify({
+        mcpServers: {
+          'local-db': { command: 'node', args: ['db.js'] },
+        },
+      }))
+      writeFile(join(wsDir, 'AGENTS.md'), 'Project local AGENTS')
+
+      // Dual-entry: policy.json#customizations (lower precedence) + customizations.json (higher precedence)
+      writeFile(join(wsDir, '.superagent', 'policy.json'), JSON.stringify({
+        customizations: {
+          allowGlobalSkills: ['photo*'],
+        },
+      }))
+      writeFile(join(wsDir, '.superagent', 'customizations.json'), JSON.stringify({
+        allowGlobalSkills: ['zhifangsi*'],
+        disabledSkills: ['zhifangsi-check'],
+        allowGlobalMcpServers: [],
+        allowGlobalRules: ['*zhifangsi*'],
+        allowGlobalHooks: ['zhifangsi*'],
+      }))
+
+      const resolved = resolveCustomizations({ homeDir, workspaceDir: wsDir })
+      expect(resolved.warnings).toEqual([])
+
+      // Skills: zhifangsi-map allowed, photo-retouch blocked, zhifangsi-check blocked by Deny-Wins, repo-local-skill exempt
+      expect(resolved.skills.map(s => s.name).sort()).toEqual(['repo-local-skill', 'zhifangsi-map'])
+
+      // MCP: allowGlobalMcpServers=[] blocks global lsp & xiaohongshu, keeps project local-db
+      expect(resolved.mcpServers.map(m => m.name)).toEqual(['local-db'])
+
+      // Rules: gemini-global blocked, rule:zhifangsi-guard allowed, project-agents exempt
+      expect(resolved.instructionRules.map(r => r.id).sort()).toEqual(['project-agents', 'rule:zhifangsi-guard'])
+
+      // Hooks: global-formatter blocked, zhifangsi-hook allowed
+      expect(resolved.hooks.map(h => h.id)).toEqual(['zhifangsi-hook'])
+    } finally {
+      rmDirSafe(root)
+    }
+  })
+
+  it('merges 3-source hooks (.superagent, Antigravity, Claude), overrides by ID, and promotes matched-globs rules', async () => {
+    clearCustomizationsCache()
+    const root = mkdtempSync(join(tmpdir(), 'sa-cust-hooks-globs-'))
+    const homeDir = join(root, 'home')
+    const wsDir = join(root, 'repo')
+    const store = new Store(':memory:')
+    try {
+      const prompts = new Prompts(store)
+      writeFile(join(homeDir, '.gemini', 'config', 'hooks.json'), JSON.stringify({
+        'shared-lint': { PostToolUse: [{ matcher: 'write_file|edit_file', hooks: [{ command: 'echo global-lint', timeout: 12 }] }] },
+        'noisy-global': { PreToolUse: [{ matcher: '*', hooks: [{ command: 'echo noisy' }] }] },
+      }))
+      // Project disables `noisy-global`, adds invalid regex warning in `.agents/hooks.json`, and adds Claude local hooks
+      writeFile(join(wsDir, '.agents', 'hooks.json'), JSON.stringify({
+        'noisy-global': { enabled: false },
+        'bad-regex-hook': { PreToolUse: [{ matcher: '[unclosed', hooks: [{ command: 'echo nope' }] }] },
+      }))
+      writeFile(join(wsDir, '.claude', 'settings.local.json'), JSON.stringify({
+        hooks: {
+          PreToolUse: [{ matcher: 'Bash|Edit', hooks: [{ type: 'command', command: 'echo claude-guard' }] }],
+          Stop: [{ matcher: '', hooks: [{ type: 'command', command: 'echo claude-stop' }] }],
+        },
+      }))
+      writeFile(join(wsDir, '.superagent', 'rules', 'ui-tsx.mdc'), [
+        '---',
+        'description: React TSX rules',
+        'globs:',
+        '  - "packages/ui/**/*.tsx"',
+        '---',
+        '',
+        'Always use accessible button labels.',
+      ].join('\n'))
+      writeFile(join(wsDir, '.superagent', 'rules', 'db-sql.mdc'), [
+        '---',
+        'description: SQL rules',
+        'globs:',
+        '  - "packages/db/**/*.sql"',
+        '---',
+        '',
+        'Wrap DDL migrations in transactions.',
+      ].join('\n'))
+
+      // Without enableGlobalEcosystemHooks or allowGlobalHooks, host IDE global hooks stay isolated while project/superagent hooks load
+      writeFile(join(homeDir, '.superagent', 'hooks.json'), JSON.stringify({
+        'sa-global': { PreToolUse: [{ matcher: '*', hooks: [{ command: 'echo sa-global' }] }] },
+      }))
+      const defaultResolved = resolveCustomizations({ homeDir, workspaceDir: wsDir })
+      expect(defaultResolved.hooks.map(h => h.id)).toContain('sa-global')
+      expect(defaultResolved.hooks.map(h => h.id)).toContain('claude-local-hooks')
+      expect(defaultResolved.hooks.map(h => h.id)).not.toContain('shared-lint')
+
+      clearCustomizationsCache()
+      const resolved = resolveCustomizations({
+        homeDir,
+        workspaceDir: wsDir,
+        settings: { policy: { rules: [], sources: {} }, customizations: { ecosystemCompat: true, enableExternalMcp: true, enableHooks: true, enableSessionStartHooks: false, enableGlobalEcosystemHooks: true, disabledRules: [], disabledSkills: [], disabledMcpServers: [], disabledHooks: [] } },
+      })
+      const hookIds = resolved.hooks.map(h => h.id)
+      expect(hookIds).toContain('shared-lint')
+      expect(hookIds).toContain('claude-local-hooks')
+      expect(hookIds).not.toContain('noisy-global')
+      expect(hookIds).not.toContain('bad-regex-hook')
+      expect(resolved.warnings.some(w => w.includes('invalid matcher regex'))).toBe(true)
+
+      const hooksPage = await readResource({ store, prompts, customizations: () => resolved }, 'hooks')
+      expect((hooksPage.items as Array<{ id: string }>).map(i => i.id)).toContain('claude-local-hooks')
+
+      // Mandate-scoped pruning + path extraction + globs rule promotion + SHA-256 dedup
+      const pruned = pruneCustomizationsForExecution(resolved, { allowSkills: [], allowMcpServers: [] })
+      expect(pruned.skills).toEqual([])
+      expect(pruned.mcpServers).toEqual([])
+
+      const extracted = extractCandidatePathsFromText('请修复 `packages/ui/src/Modal.tsx#L42` 的键盘焦点问题')
+      expect(extracted).toContain('packages/ui/src/Modal.tsx')
+
+      const firstCatalog = computeCatalogContextInjection({
+        ticketId: 'tk-glob-1',
+        directory: wsDir,
+        workspaces: [{ id: 'repo', path: wsDir }],
+        rules: [],
+        instructionRules: resolved.instructionRules,
+        focusPaths: extracted,
+        role: 'worker',
+      })
+      expect(firstCatalog.promptFragment).toContain('Always use accessible button labels.')
+      expect(firstCatalog.promptFragment).toContain('[matched-globs]')
+      expect(firstCatalog.promptFragment).not.toContain('Wrap DDL migrations in transactions.')
+      expect(firstCatalog.promptFragment).toContain('superagent_read("rule/rule:db-sql")')
+
+      const secondCatalog = computeCatalogContextInjection({
+        ticketId: 'tk-glob-1',
+        directory: wsDir,
+        workspaces: [{ id: 'repo', path: wsDir }],
+        rules: [],
+        instructionRules: resolved.instructionRules,
+        focusPaths: extracted,
+        role: 'worker',
+        confirmedHash: firstCatalog.nextHash,
+      })
+      expect(secondCatalog.skippedUnchanged).toBe(true)
+      expect(secondCatalog.promptFragment).toBe('')
     } finally {
       store.close()
       rmDirSafe(root)

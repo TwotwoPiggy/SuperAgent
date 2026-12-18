@@ -112,7 +112,7 @@ export function buildPanelClientScript(apiBase = ''): string {
 
   async function loadAll() {
     const custQuery = state.selectedCustomizationsWs ? '?workspace=' + encodeURIComponent(state.selectedCustomizationsWs) : '';
-    const [st, ov, tk, th, tr, dc, set, pr, src, wd, ev, byom, jobs, outbox, cust, yDrafts] = await Promise.all([
+    const [st, ov, tk, th, tr, dc, set, pr, src, wd, ev, byom, jobs, outbox, cust, yDrafts, bm] = await Promise.all([
       api('GET', '/api/state'),
       api('GET', '/api/overview'),
       api('GET', '/api/tickets'),
@@ -129,11 +129,13 @@ export function buildPanelClientScript(apiBase = ''): string {
       api('GET', '/api/outbox'),
       api('GET', '/api/customizations' + custQuery).catch(() => ({})),
       api('GET', '/api/yongle/drafts' + custQuery).catch(() => ({ drafts: [] })),
+      api('GET', '/api/benchmark?recent=20').catch(() => null),
     ]);
     state.data = {
       state: st, overview: ov, tickets: tk, threads: th, triggers: tr, decisions: dc,
       settings: set, prompts: pr, sources: src, watchdog: wd, evals: ev, byom, jobs, outbox, customizations: cust,
       yongleDrafts: yDrafts?.drafts || [],
+      benchmark: bm,
     };
     if (state.selectedTicketId) {
       try {
@@ -199,7 +201,18 @@ export function buildPanelClientScript(apiBase = ''): string {
   function renderOverview() {
     const ov = state.data.overview || {};
     const st = state.data.state || {};
+    const bm = state.data.benchmark || {};
     const evals = state.data.evals?.items || [];
+    const cachePct = ((Number(bm.cacheHitRate ?? 0)) * 100).toFixed(1) + '%';
+    const bmRecs = Array.isArray(bm.recommendations) && bm.recommendations.length
+      ? '<ul style="margin:8px 0 0 18px">' + bm.recommendations.slice(0, 3).map(r => '<li class="muted">' + esc(r) + '</li>').join('') + '</ul>'
+      : '';
+    const benchmarkCard = '<div class="card" style="margin-bottom:16px"><h3>Execution Efficiency &amp; Prompt Cache (recent ' + esc(bm.ticketCount ?? 0) + ' tickets)</h3>' +
+      '<div class="grid" style="margin-bottom:8px">' +
+      '<div><div class="muted">Packing Ratio</div><div class="stat">' + esc(bm.packingRatio ?? 0) + ' <span class="muted" style="font-size:13px">ops/call</span></div><div class="muted">Turns / 10 Ops: ' + esc(bm.turnsPer10LogicalOps ?? 0) + '</div></div>' +
+      '<div><div class="muted">Prompt Cache Hit Rate</div><div class="stat">' + esc(cachePct) + '</div><div class="muted">' + esc(bm.cacheReadTokens ?? 0) + ' / ' + esc(bm.inputTokens ?? 0) + ' input tokens</div></div>' +
+      '<div><div class="muted">Equivalent Tokens (eq_tokens)</div><div class="stat">' + esc(bm.totalEqTokens ?? 0) + '</div><div class="muted">Avg / ticket: ' + esc(bm.avgEqTokensPerTicket ?? 0) + '</div></div>' +
+      '</div>' + bmRecs + '</div>';
     const healthRows = Object.entries(st.health || {}).map(([k, v]) =>
       '<tr><td><code>' + esc(k) + '</code></td><td>' + healthBadge(v.state) + '</td><td>' + esc(v.detail) + '</td></tr>'
     ).join('');
@@ -233,6 +246,7 @@ export function buildPanelClientScript(apiBase = ''): string {
       '<div class="card"><h3>24h Flow & Jobs</h3><div class="stat">' + esc(ov.flow?.accepted ?? 0) + ' / ' + esc(ov.flow?.judged ?? 0) + '</div><div class="muted">Running jobs: ' + esc(ov.counts?.runningJobs ?? 0) + ' | Outbox: ' + esc(ov.counts?.pendingOutbox ?? 0) + '</div></div>' +
       '<div class="card"><h3>Native & BYOM</h3><div class="stat">' + esc(ov.nativePending ?? 0) + ' / ' + esc(ov.byomOnline ?? 0) + '</div><div class="muted">Native Claims / Online BYOM Nodes</div></div>' +
       '</div>' +
+      benchmarkCard +
       '<div class="card" style="margin-bottom:16px"><h3>Pending Evaluations (' + evals.length + ')</h3><table><thead><tr><th>Trigger</th><th>Strength</th><th>Preview</th><th>Actions</th></tr></thead><tbody>' + evalRows + '</tbody></table></div>' +
       '<div class="grid">' +
       '<div class="card"><h3>Health Board</h3><table><thead><tr><th>Component</th><th>State</th><th>Detail</th></tr></thead><tbody>' + healthRows + '</tbody></table></div>' +
@@ -332,7 +346,7 @@ export function buildPanelClientScript(apiBase = ''): string {
   function renderPolicy() {
     const s = state.data.settings?.settings || {};
     const rev = state.data.settings?.revisions || {};
-    const b = s.bridges || { zhifangsi: true, yongle: true, sansheng: true };
+    const b = s.bridges || { zhifangsi: true, yongle: true, sansheng: true, agyFast: true };
     const c = s.customizations || { ecosystemCompat: true, enableExternalMcp: true, disabledRules: [], disabledSkills: [], disabledMcpServers: [] };
     const cust = state.data.customizations || {};
     const workspaces = s.workspaces || state.data.state?.workspaces || [];
@@ -352,6 +366,13 @@ export function buildPanelClientScript(apiBase = ''): string {
     const mcpRows = (cust.mcpServers || []).map(m =>
       '<tr><td><code>' + esc(m.name) + '</code></td><td><span class="badge ' + (m.scope === 'project' ? 'ok' : '') + '">' + esc(m.scope) + '</span></td><td><code>' + esc(m.transport) + '</code></td><td>' + esc(m.trust || 'default') + (m.eager ? ' <span class="badge warn">eager</span>' : '') + '</td><td><code>' + esc(m.sourcePath) + '</code></td></tr>'
     ).join('') || '<tr><td colspan="5" class="muted">No external MCP servers configured</td></tr>';
+
+    const hookRows = (cust.hooks || []).map(h => {
+      const evts = Array.from(new Set((h.handlers || []).map(item => item.event))).join(', ');
+      return '<tr><td><code>' + esc(h.id) + '</code></td><td><span class="badge ' + (h.scope === 'project' ? 'ok' : '') + '">' + esc(h.scope) + '</span></td><td><code>' + esc(h.format) + '</code></td><td>' + esc(evts || '-') + ' (' + esc((h.handlers || []).length) + ')</td><td><code>' + esc(h.sourcePath) + '</code></td></tr>';
+    }).join('') || '<tr><td colspan="5" class="muted">No lifecycle hooks resolved</td></tr>';
+
+    const fmtAllowInput = (arr) => Array.isArray(arr) ? (arr.length === 0 ? '[]' : arr.join(',')) : '';
 
     return '<div class="grid">' +
       '<div class="card"><h3>Eval Settings (rev ' + esc(rev.eval ?? 0) + ')</h3>' +
@@ -386,6 +407,7 @@ export function buildPanelClientScript(apiBase = ''): string {
       '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="br-zhifangsi" type="checkbox"' + (b.zhifangsi ? ' checked' : '') + '> 职方司 (zhifangsi)</label>' +
       '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="br-yongle" type="checkbox"' + (b.yongle ? ' checked' : '') + '> 永乐大典 (yongle-dadian)</label>' +
       '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="br-sansheng" type="checkbox"' + (b.sansheng ? ' checked' : '') + '> 三省六部 (sansheng-liubu)</label>' +
+      '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="br-agy-fast" type="checkbox"' + (b.agyFast !== false ? ' checked' : '') + '> AGY-Fast 批处理加速 (agy-fast)</label>' +
       '<div style="margin-top:12px"><button class="btn primary" id="save-bridges">' + esc(t().save) + '</button></div>' +
       '<div style="margin-top:12px"><h4>永乐大典待确认草稿 (' + (state.data.yongleDrafts || []).length + ')</h4>' +
       ((state.data.yongleDrafts || []).length
@@ -404,21 +426,31 @@ export function buildPanelClientScript(apiBase = ''): string {
       '<h3>Global & Project Customizations (rev ' + esc(rev.customizations ?? 0) + ')</h3>' +
       '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="cust-compat" type="checkbox"' + (c.ecosystemCompat !== false ? ' checked' : '') + '> Ecosystem Compat (AGENTS.md / CLAUDE.md / .agents / .mcp.json)</label>' +
       '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="cust-mcp" type="checkbox"' + (c.enableExternalMcp !== false ? ' checked' : '') + '> Enable External MCP Client Hub</label>' +
+      '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="cust-hooks" type="checkbox"' + (c.enableHooks !== false ? ' checked' : '') + '> Enable Lifecycle Hooks (0-Token PreToolUse / PostToolUse / Stop)</label>' +
+      '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="cust-sess-hooks" type="checkbox"' + (c.enableSessionStartHooks === true ? ' checked' : '') + '> Enable SessionStart Hooks (2 KiB cap)</label>' +
+      '<label class="row" style="justify-content:flex-start;margin:8px 0"><input id="cust-global-eco-hooks" type="checkbox"' + (c.enableGlobalEcosystemHooks === true ? ' checked' : '') + '> Inherit Global Host IDE Hooks (~/.gemini / ~/.claude)</label>' +
       '<label class="muted" style="display:block;margin-top:8px">Disabled Rules (comma-separated)</label><input id="cust-dis-rules" value="' + esc((c.disabledRules || []).join(',')) + '">' +
       '<label class="muted" style="display:block;margin-top:8px">Disabled Skills (comma-separated)</label><input id="cust-dis-skills" value="' + esc((c.disabledSkills || []).join(',')) + '">' +
       '<label class="muted" style="display:block;margin-top:8px">Disabled MCP Servers (comma-separated)</label><input id="cust-dis-mcp" value="' + esc((c.disabledMcpServers || []).join(',')) + '">' +
+      '<label class="muted" style="display:block;margin-top:8px">Disabled Hooks (comma-separated)</label><input id="cust-dis-hooks" value="' + esc((c.disabledHooks || []).join(',')) + '">' +
+      '<label class="muted" style="display:block;margin-top:8px">Allow Global Skills (blank=all, []=none, * wildcard)</label><input id="cust-allow-skills" value="' + esc(fmtAllowInput(c.allowGlobalSkills)) + '">' +
+      '<label class="muted" style="display:block;margin-top:8px">Allow Global MCP Servers (blank=all, []=none, * wildcard)</label><input id="cust-allow-mcp" value="' + esc(fmtAllowInput(c.allowGlobalMcpServers)) + '">' +
+      '<label class="muted" style="display:block;margin-top:8px">Allow Global Rules (blank=all, []=none, * wildcard)</label><input id="cust-allow-rules" value="' + esc(fmtAllowInput(c.allowGlobalRules)) + '">' +
+      '<label class="muted" style="display:block;margin-top:8px">Allow Global Hooks (blank=all, []=none, * wildcard)</label><input id="cust-allow-hooks" value="' + esc(fmtAllowInput(c.allowGlobalHooks)) + '">' +
       '<div style="margin-top:12px"><button class="btn primary" id="save-customizations">' + esc(t().save) + '</button></div></div>' +
       '</div>' +
 
       '<div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:12px"><h3>Resolved Customizations Inspector</h3>' +
       '<select id="cust-ws-select" style="width:320px">' + custWsOpts + '</select></div>' +
-      '<div class="muted" style="margin-bottom:10px">Workspace: <code>' + esc(cust.workspaceDir || '(global only)') + '</code> | Policy Rules: <code>' + esc((cust.effectivePolicyRules || []).length) + '</code></div>' +
+      '<div class="muted" style="margin-bottom:10px">Workspace: <code>' + esc(cust.workspaceDir || '(global only)') + '</code> | Policy Rules: <code>' + esc((cust.effectivePolicyRules || []).length) + '</code> | Hooks: <code>' + esc((cust.hooks || []).length) + '</code></div>' +
       '<h4>Instruction Rules (' + (cust.instructionRules || []).length + ')</h4>' +
       '<table style="margin-bottom:14px"><thead><tr><th>ID</th><th>Scope</th><th>Mode</th><th>Source</th></tr></thead><tbody>' + ruleRows + '</tbody></table>' +
       '<h4>Skills (' + (cust.skills || []).length + ')</h4>' +
       '<table style="margin-bottom:14px"><thead><tr><th>Name</th><th>Scope</th><th>Description</th><th>Source</th></tr></thead><tbody>' + skillRows + '</tbody></table>' +
       '<h4>External MCP Servers (' + (cust.mcpServers || []).length + ')</h4>' +
-      '<table><thead><tr><th>Name</th><th>Scope</th><th>Transport</th><th>Trust</th><th>Source</th></tr></thead><tbody>' + mcpRows + '</tbody></table>' +
+      '<table style="margin-bottom:14px"><thead><tr><th>Name</th><th>Scope</th><th>Transport</th><th>Trust</th><th>Source</th></tr></thead><tbody>' + mcpRows + '</tbody></table>' +
+      '<h4>Lifecycle Hooks (' + (cust.hooks || []).length + ')</h4>' +
+      '<table><thead><tr><th>ID</th><th>Scope</th><th>Format</th><th>Events</th><th>Source</th></tr></thead><tbody>' + hookRows + '</tbody></table>' +
       '</div>' +
 
       '<div class="card"><h3>Policy JSON (rev ' + esc(rev.policy ?? 0) + ')</h3>' +
@@ -430,15 +462,26 @@ export function buildPanelClientScript(apiBase = ''): string {
     const pr = state.data.prompts?.current || { revision: 0, config: {} };
     const history = state.data.prompts?.history || [];
     const canary = state.data.prompts?.canary || null;
+    const canaryEval = state.data.prompts?.canaryEvaluation || null;
     const cfg = pr.config || {};
     const histRows = history.map(h =>
       '<tr><td><code>#' + esc(h.revision) + '</code></td><td>' + esc(h.source) + '</td><td>' + esc(h.savedAt) + '</td>' +
       '<td>' + (h.revision !== pr.revision ? '<button class="btn" data-restore-prompt="' + esc(h.revision) + '">' + esc(t().restore) + '</button>' : '<span class="badge ok">current</span>') + '</td></tr>'
     ).join('') || '<tr><td colspan="4" class="muted">No saved revisions yet</td></tr>';
 
+    const recCls = canaryEval?.recommendation === 'promote' ? 'ok' : canaryEval?.recommendation === 'rollback' ? 'err' : 'warn';
+    const baselineAvgEqTokens = Number(canaryEval?.baseline?.avgEqTokens ?? 0).toFixed(1);
+    const candidateAvgEqTokens = Number(canaryEval?.candidate?.avgEqTokens ?? 0).toFixed(1);
+    const baselineAvgTurns = Number(canaryEval?.baseline?.avgTurns ?? 0).toFixed(1);
+    const candidateAvgTurns = Number(canaryEval?.candidate?.avgTurns ?? 0).toFixed(1);
     const canaryBanner = canary
-      ? '<div class="card" style="margin-bottom:16px"><h3>RSI Canary Greyscale Active (' + esc(canary.trafficPercent) + '% traffic)</h3>' +
-        '<div class="muted" style="margin-bottom:8px">Baseline <code>#' + esc(canary.baselineRevision) + '</code> (' + esc(canary.stats?.baselineCompleted ?? 0) + '/' + esc(canary.stats?.baselineTickets ?? 0) + ') vs Candidate <code>#' + esc(canary.candidateRevision) + '</code> (' + esc(canary.stats?.candidateCompleted ?? 0) + '/' + esc(canary.stats?.candidateTickets ?? 0) + ')</div>' +
+      ? '<div class="card" style="margin-bottom:16px"><h3>RSI Canary Greyscale Active (' + esc(canary.trafficPercent) + '% traffic)' +
+        (canaryEval ? ' <span class="badge ' + recCls + '">' + esc(canaryEval.recommendation) + '</span>' : '') + '</h3>' +
+        '<div class="muted" style="margin-bottom:6px">Baseline <code>#' + esc(canary.baselineRevision) + '</code> (' + esc(canary.stats?.baselineCompleted ?? 0) + '/' + esc(canary.stats?.baselineTickets ?? 0) + ') vs Candidate <code>#' + esc(canary.candidateRevision) + '</code> (' + esc(canary.stats?.candidateCompleted ?? 0) + '/' + esc(canary.stats?.candidateTickets ?? 0) + ')</div>' +
+        (canaryEval
+          ? '<div class="muted" style="margin-bottom:6px">Avg eq_tokens: Baseline <code>' + esc(baselineAvgEqTokens) + '</code> vs Candidate <code>' + esc(candidateAvgEqTokens) + '</code> | Avg Turns: Baseline <code>' + esc(baselineAvgTurns) + '</code> vs Candidate <code>' + esc(candidateAvgTurns) + '</code></div>' +
+            '<div class="muted" style="margin-bottom:8px">' + esc(canaryEval.reason || '') + '</div>'
+          : '') +
         '<div class="row"><button class="btn primary" id="btn-canary-promote">Promote Candidate (100%)</button><button class="btn danger" id="btn-canary-rollback">Rollback to Baseline</button></div></div>'
       : '';
 
@@ -700,6 +743,7 @@ export function buildPanelClientScript(apiBase = ''): string {
               zhifangsi: document.getElementById('br-zhifangsi').checked,
               yongle: document.getElementById('br-yongle').checked,
               sansheng: document.getElementById('br-sansheng').checked,
+              agyFast: document.getElementById('br-agy-fast').checked,
             },
           });
           toast('Saved bridge settings'); await loadAll();
@@ -724,14 +768,32 @@ export function buildPanelClientScript(apiBase = ''): string {
       if (saveCustBtn) saveCustBtn.onclick = async () => {
         try {
           const splitCsv = (id) => document.getElementById(id).value.split(',').map(x => x.trim()).filter(Boolean);
+          const parseAllowCsv = (id) => {
+            const raw = document.getElementById(id).value.trim();
+            if (!raw) return undefined;
+            if (raw === '[]' || raw.toLowerCase() === 'none') return [];
+            return raw.split(',').map(x => x.trim()).filter(Boolean);
+          };
+          const allowSkills = parseAllowCsv('cust-allow-skills');
+          const allowMcp = parseAllowCsv('cust-allow-mcp');
+          const allowRules = parseAllowCsv('cust-allow-rules');
+          const allowHooks = parseAllowCsv('cust-allow-hooks');
           await api('PUT', '/api/settings/customizations', {
             revision: rev.customizations ?? 0,
             value: {
               ecosystemCompat: document.getElementById('cust-compat').checked,
               enableExternalMcp: document.getElementById('cust-mcp').checked,
+              enableHooks: document.getElementById('cust-hooks').checked,
+              enableSessionStartHooks: document.getElementById('cust-sess-hooks').checked,
+              enableGlobalEcosystemHooks: document.getElementById('cust-global-eco-hooks').checked,
               disabledRules: splitCsv('cust-dis-rules'),
               disabledSkills: splitCsv('cust-dis-skills'),
               disabledMcpServers: splitCsv('cust-dis-mcp'),
+              disabledHooks: splitCsv('cust-dis-hooks'),
+              ...(allowRules !== undefined ? { allowGlobalRules: allowRules } : {}),
+              ...(allowSkills !== undefined ? { allowGlobalSkills: allowSkills } : {}),
+              ...(allowMcp !== undefined ? { allowGlobalMcpServers: allowMcp } : {}),
+              ...(allowHooks !== undefined ? { allowGlobalHooks: allowHooks } : {}),
             },
           });
           toast('Saved customizations settings'); await loadAll();

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { textPage } from '../projection/cards.js'
 import type { PromptConfig } from '../projection/prompts.js'
 import {
-  candidateProjectRoots, firstParagraphPreview, listDirEntriesSafe, normalizeSlug,
+  candidateProjectRoots, firstParagraphPreview, isCustomizationItemAllowed, listDirEntriesSafe, normalizeSlug,
   parseFrontmatter, readTextSafe, safeContainedFile,
 } from './shared.js'
 import type { CustomizationScope, ResolvedSkill } from './types.js'
@@ -57,8 +57,9 @@ export function loadSkills(params: {
   ecosystemCompat: boolean
   promptConfig?: Pick<PromptConfig, 'skills'>
   disabledSkills?: readonly string[]
+  allowGlobalSkills?: readonly string[]
 }): ResolvedSkill[] {
-  const { homeDir, workspaceDir, worktreeDir, ecosystemCompat, promptConfig, disabledSkills = [] } = params
+  const { homeDir, workspaceDir, worktreeDir, ecosystemCompat, promptConfig, disabledSkills = [], allowGlobalSkills } = params
   const skills = new Map<string, ResolvedSkill>()
 
   // 1. Global layer (low -> high precedence)
@@ -104,8 +105,14 @@ export function loadSkills(params: {
     registerSkillDirectory(skills, join(root, '.superagent', 'skills'), 'project')
   }
 
-  const disabled = new Set(disabledSkills.map(s => s.trim().toLowerCase()).filter(Boolean))
-  return [...skills.values()].filter(skill => !disabled.has(skill.name.toLowerCase()))
+  return [...skills.values()].filter(skill =>
+    isCustomizationItemAllowed({
+      scope: skill.scope,
+      identifiers: [skill.name],
+      disabledPatterns: disabledSkills,
+      allowGlobalPatterns: allowGlobalSkills,
+    }),
+  )
 }
 
 export function readResolvedSkillFile(

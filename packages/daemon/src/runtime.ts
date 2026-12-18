@@ -4,9 +4,9 @@ import { basename, join, resolve } from 'node:path'
 import { lockSync } from 'proper-lockfile'
 import {
   Effects, Engine, HealthBoard, KV, PromptCanaryManager, Prompts, SINGLE_STAGE_SPEC, Store, UserError,
-  applyGateDecision, composePrompt, enrichWorkspacesWithZhifangsi, eventNotice, fitImText, followupNotice, key, normalizePathKey, reportRelay, resolveCustomizations,
+  aggregateBenchmarkMetrics, applyGateDecision, composePrompt, detectEcosystemBridges, enrichWorkspacesWithZhifangsi, eventNotice, fitImText, followupNotice, key, normalizePathKey, parseMaybeJsonArray, pruneCustomizationsForExecution, reportRelay, resolveCustomizations,
   resolveWorkspacePath, settingsPolicy, ticketCard, triggerCard, threadCard, decisionCard, ticketDetails, readResource,
-  type Settings, type SettingsOrigin, type Ticket, type WorkspaceEntry,
+  type BenchmarkReport, type Settings, type SettingsOrigin, type Ticket, type WorkspaceEntry,
 } from '@superagent/core'
 import {
   ClarifySessionRouter, Commands, FrozenDraftManager, Outbox, SourceRegistry, createBuiltinSources, createIdeTrigger, createWebhookTrigger,
@@ -18,6 +18,7 @@ import {
 } from '@superagent/executor'
 import { runWatchdogAudit, type WatchdogAuditOptions, type WatchdogReport } from '@superagent/watchdog'
 import { MasterAssessor } from './assessor.js'
+import { SystemOneAssessor } from './systemone-assessor.js'
 import { Passes } from './passes.js'
 import { SettingsService } from './settings-service.js'
 import { YongleKnowledgeBridge } from './yongle-bridge.js'
@@ -48,6 +49,10 @@ export interface RuntimeOptions {
   byomToken?: string
   autoAssessGraceMs?: number
   autoAssessRunner?: ConstructorParameters<typeof MasterAssessor>[0]['autoAssessRunner']
+  /** Override the decision-model gate entirely (tests, custom routing). */
+  decisionGate?: ConstructorParameters<typeof MasterAssessor>[0]['decisionGate']
+  /** Injected fetch for the decision-model gate, for tests. */
+  systemoneFetch?: typeof fetch
   serverUrl?: string
   deployment?: DeploymentAccounts
   nativeLeaseTimeoutMs?: number
@@ -176,6 +181,7 @@ export class SuperAgentRuntime implements SourceHost {
           ? this.yongle.lookupErrorHint(errorText, ticketId, workspaceDir ?? this.workspaceDir)
           : undefined
       ),
+      onTicketTelemetry: (ticketId, sample) => { this.canary.recordTicketTelemetry(ticketId, sample) },
       ...(options.nativeLeaseTimeoutMs !== undefined ? { nativeLeaseTimeoutMs: options.nativeLeaseTimeoutMs } : {}),
     })
 
@@ -194,6 +200,27 @@ export class SuperAgentRuntime implements SourceHost {
       paused: () => this.paused(),
       autoAssessGraceMs: options.autoAssessGraceMs,
       autoAssessRunner: options.autoAssessRunner,
+      decisionGate: options.decisionGate ?? ((card, candidate, settings, rules) => {
+        const cfg = settings.eval.decisionGate
+        const apiKey = process.env[cfg.apiKeyEnv] ?? process.env.SYSTEMONE_API_KEY ?? ''
+        if (!apiKey) return Promise.resolve(undefined)
+        const assessor = new SystemOneAssessor({
+          endpoint: cfg.endpoint,
+          model: cfg.model,
+          apiKey,
+          timeoutMs: cfg.timeoutSeconds * 1000,
+          settings,
+          ...(options.llmFetch ? { llmFetch: options.llmFetch } : {}),
+          thresholds: {
+            matchThreshold: cfg.matchThreshold,
+            abstainLow: cfg.abstainLow,
+            abstainHigh: cfg.abstainHigh,
+            minChoiceConfidence: cfg.minChoiceConfidence,
+          },
+          ...(options.systemoneFetch ? { fetchImpl: options.systemoneFetch } : {}),
+        })
+        return assessor.assess(card, candidate, rules, settings)
+      }),
       onCandidateQueued: entry => {
         this.pushInbox('candidate', entry.evalId, entry.card)
       },
@@ -544,8 +571,16 @@ export class SuperAgentRuntime implements SourceHost {
       masterId: this.masterId,
       paused: settings.paused,
       workspaces: settings.workspaces,
+      bridges: settings.bridges,
+      detectedBridges: this.workspaceDir ? detectEcosystemBridges(this.workspaceDir, settings) : undefined,
       health: this.board.all,
     }
+  }
+
+  benchmarkReport(options: { recent?: number } = {}): BenchmarkReport {
+    const limit = Math.min(Math.max(1, Number(options.recent ?? 20) || 20), 200)
+    const recentList = this.executor.transcripts.listRecent(limit)
+    return aggregateBenchmarkMetrics(recentList)
   }
 
   overviewView() {
@@ -638,12 +673,13 @@ export class SuperAgentRuntime implements SourceHost {
       workspace: workspaceHint,
       fallback: this.workspaceDir,
     })
-    return resolveCustomizations({
+    const resolved = resolveCustomizations({
       workspaceDir: resolvedWs,
       worktreeDir: ticket?.execution?.directory,
       settings,
       promptConfig: this.prompts.current().config,
     })
+    return ticket?.execution ? pruneCustomizationsForExecution(resolved, ticket.execution) : resolved
   }
 
   /** Unified JSON-RPC dispatch consumed by HTTP `/api/rpc`, MCP Server, and DSH adapter. */
@@ -814,7 +850,10 @@ export class SuperAgentRuntime implements SourceHost {
         }
       }
       case 'route': {
-        const decisions = params.decisions as Array<Record<string, unknown>>
+        const rawDecisions = Array.isArray(params.decisions)
+          ? params.decisions
+          : parseMaybeJsonArray(params.decisions, 'decisions')
+        const decisions = rawDecisions as Array<Record<string, unknown>>
         if (!Array.isArray(decisions) || !decisions.length) throw new Error('decisions array required')
         const results = decisions.map(item => {
           const triggerId = String(item.trigger_id)
@@ -826,6 +865,24 @@ export class SuperAgentRuntime implements SourceHost {
               const harness = (item.harness ? String(item.harness) : defaultHarness) as import('@superagent/core').HarnessKind
               const nodeId = item.node_id ? String(item.node_id) : undefined
               const runner = runnerMode ? { mode: runnerMode, harness, ...(nodeId ? { nodeId } : {}) } : undefined
+              const rawFocusPaths = typeof item.focus_paths === 'string'
+                ? parseMaybeJsonArray(item.focus_paths, 'focus_paths')
+                : item.focus_paths
+              const focusPaths = Array.isArray(rawFocusPaths)
+                ? rawFocusPaths.map(v => String(v).trim()).filter(Boolean)
+                : undefined
+              const rawAllowSkills = typeof item.allow_skills === 'string'
+                ? parseMaybeJsonArray(item.allow_skills, 'allow_skills')
+                : item.allow_skills
+              const allowSkills = Array.isArray(rawAllowSkills)
+                ? rawAllowSkills.map(v => String(v).trim()).filter(Boolean)
+                : undefined
+              const rawAllowMcp = typeof item.allow_mcp === 'string'
+                ? parseMaybeJsonArray(item.allow_mcp, 'allow_mcp')
+                : item.allow_mcp
+              const allowMcpServers = Array.isArray(rawAllowMcp)
+                ? rawAllowMcp.map(v => String(v).trim()).filter(Boolean)
+                : undefined
               const decision = this.engine.decide(triggerId, {
                 kind: 'accept',
                 title: String(item.title || 'Task'),
@@ -836,6 +893,9 @@ export class SuperAgentRuntime implements SourceHost {
                 note: item.note ? String(item.note) : undefined,
                 ...(item.workspace ? { workspace: String(item.workspace) } : {}),
                 ...(runner ? { runner } : {}),
+                ...(focusPaths?.length ? { focusPaths } : {}),
+                ...(allowSkills !== undefined ? { allowSkills } : {}),
+                ...(allowMcpServers !== undefined ? { allowMcpServers } : {}),
               })
               const ticket = decision.ticketId ? this.store.tickets.get(decision.ticketId) : undefined
               return { trigger_id: triggerId, kind, decision: decision.kind, ticket: ticket ? ticketCard(ticket) : undefined }
@@ -1170,6 +1230,8 @@ export class SuperAgentRuntime implements SourceHost {
         const stalledMinutes = typeof params.stalled_minutes === 'number' ? params.stalled_minutes : undefined
         return await this.runWatchdogProbe({ autoHeal, stalledMinutes })
       }
+      case 'benchmark':
+        return this.benchmarkReport({ recent: typeof params.recent === 'number' ? params.recent : undefined })
       case 'reevaluate': {
         const requeued = this.engine.reevaluate(String(params.trigger_id))
         this.passes.request()

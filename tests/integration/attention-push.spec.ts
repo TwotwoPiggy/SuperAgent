@@ -28,7 +28,7 @@ describe('Generic External Attention Push & Reply-Back E2E', () => {
 
   it('auto-pushes Headless Worker human-gate question to Webhook callback (0-Token) and resumes Worker on /api/tickets/:id/reply', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sa-attn-e2e-'))
-    cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }))
 
     const webhookReceived: Array<Record<string, unknown>> = []
     const callbackServer = createServer(async (req, res) => {
@@ -139,7 +139,7 @@ describe('Generic External Attention Push & Reply-Back E2E', () => {
 
   it('pushes worker_attention on Native worker_gate and safely mirrors >100-word question to IM fallback channel', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sa-attn-mirror-'))
-    cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }))
 
     const runtime = new SuperAgentRuntime({
       stateDir: join(dir, 'state'),

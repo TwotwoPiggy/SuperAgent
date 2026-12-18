@@ -39,6 +39,7 @@ description: Isolated Worker protocol for Antigravity subagents executing a Univ
 2. **按需召回与确认**：使用 \`superagent_read(resource="trigger/<id>"|"job/<id>", ticket_id=...)\` 按需分页读取被截断的上下文或超长命令日志；处理人类显式请求前调用 \`superagent_worker_ack\` 简短回执。
 3. **全双工 5s 异步壳**：耗时命令使用 \`superagent_job_start\`（超 5 秒自动转后台 Job，完成后自动推送通知），通过 \`superagent_worker_inputs\` 随时检查人类新追问与后台 Job 结束事件；超范围需求用 \`superagent_worker_handback\` 退回 Router。
 4. **交付或静默丢弃**：完成后调用 \`superagent_worker_report(state="ready"|"blocked"|"failed"|"dropped", summary=..., pr_number?)\`；若为投机任务且无价值，调用 \`state="dropped"\` 静默关闭。
+5. **高密度批处理与多模态防雪崩**：若宿主挂载了批处理工具（如 \`agy-fast\` 的 \`batch_search\` / \`quick_outline\` / \`apply_edits\` / \`run_checks\`），优先合并 \`>=2\` 次检索、多处编辑与并发校验以压缩交互轮次；当会话超过 \`150k\` Token 或涉及批量截图/UI 审计时，委派子代理读取图片并仅返回纯文本结论，避免主会话 Prompt Cache 失效。
 `
 
 export const ANTIGRAVITY_WATCHDOG_SKILL = `---
@@ -97,6 +98,7 @@ tools: ['edit', 'search', 'runCommands', 'usages', 'problems', 'changes', 'super
 2. 使用 \`superagent_read\` 按需分页召回 \`ticket/<id>\`、\`trigger/<id>\` 与被截断的命令日志 \`job/<id>\`，按需调用 \`superagent_worker_ack\` 确认人工请求；
 3. 超 5 秒命令优先使用 \`superagent_job_start\`；随时通过 \`superagent_worker_inputs\` 接收人类追问和后台 Job 完成事件；遇到超范围指令调用 \`superagent_worker_handback\`；
 4. 完成后调用 \`superagent_worker_report\` 上报 \`ready\` / \`blocked\` / \`failed\` / \`dropped\`。
+5. **高密度批处理与多模态防雪崩**：若宿主挂载了批处理工具（如 \`agy-fast\` 的 \`batch_search\` / \`quick_outline\` / \`apply_edits\` / \`run_checks\`），优先合并 \`>=2\` 次检索、多处编辑与并发校验以压缩交互轮次；当会话超过 \`150k\` Token 或涉及批量截图/UI 审计时，委派子代理读取图片并仅返回纯文本结论，避免主会话 Prompt Cache 失效。
 `
 
 export const QODER_ROUTER_RULE = `# Universal Super Agent - Router 规范 (Qoder)
@@ -115,4 +117,5 @@ export const QODER_WORKER_RULE = `# Universal Super Agent - Worker 规范 (Qoder
 2. 利用 \`superagent_read\` 按需分页召回 \`ticket/<id>\`、\`trigger/<id>\` 与被截断的命令日志 \`job/<id>\`；
 3. 长耗时命令通过 \`superagent_job_start\` 异步执行（5s 转后台），随时检查 \`superagent_worker_inputs\`；
 4. 结束时务必调用 \`superagent_worker_report\`（投机无效任务使用 \`state="dropped"\` 静默关闭）。
+5. **高密度批处理与多模态防雪崩**：若宿主挂载了批处理工具（如 \`agy-fast\` 的 \`batch_search\` / \`quick_outline\` / \`apply_edits\` / \`run_checks\`），优先合并 \`>=2\` 次检索、多处编辑与并发校验以压缩交互轮次；当会话超过 \`150k\` Token 或涉及批量截图/UI 审计时，委派子代理读取图片并仅返回纯文本结论，避免主会话 Prompt Cache 失效。
 `

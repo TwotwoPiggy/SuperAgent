@@ -33,7 +33,8 @@ export type AssessmentOutcome =
   | { kind: 'ignore'; reason: string | Reason; audit?: Record<string, unknown> }
   | { kind: 'unavailable'; reason: string | Reason; audit?: Record<string, unknown> }
   | { kind: 'accept'; title: string; scope: string; reason: string | Reason; acknowledgement?: string; rules?: string[]; audit?: Record<string, unknown>;
-    name?: string; note?: string; workspace?: string; runner?: AssignmentRunner }
+    name?: string; note?: string; workspace?: string; runner?: AssignmentRunner;
+    focusPaths?: string[]; allowSkills?: string[]; allowMcpServers?: string[] }
   | { kind: 'stop'; ticketId: string; reason: string | Reason; audit?: Record<string, unknown> }
 
 export interface Assessor {

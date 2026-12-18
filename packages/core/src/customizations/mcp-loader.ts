@@ -1,7 +1,7 @@
 /** Dual-layer (global + project) external MCP configuration loader with self-recursion guard and static schema pre-reading. */
 import { basename, join } from 'node:path'
 import {
-  candidateProjectRoots, expandPlaceholders, listDirEntriesSafe,
+  candidateProjectRoots, expandPlaceholders, isCustomizationItemAllowed, listDirEntriesSafe,
   readJsonSafe,
 } from './shared.js'
 import type { CustomizationScope, ResolvedMcpServer, ResolvedMcpToolSummary } from './types.js'
@@ -172,9 +172,10 @@ export function loadExternalMcpServers(params: {
   worktreeDir?: string
   ecosystemCompat: boolean
   disabledMcpServers?: readonly string[]
+  allowGlobalMcpServers?: readonly string[]
   warnings?: string[]
 }): ResolvedMcpServer[] {
-  const { homeDir, workspaceDir, worktreeDir, ecosystemCompat, disabledMcpServers = [], warnings } = params
+  const { homeDir, workspaceDir, worktreeDir, ecosystemCompat, disabledMcpServers = [], allowGlobalMcpServers, warnings } = params
   const servers = new Map<string, ResolvedMcpServer>()
 
   // 1. Global layer (low -> high precedence)
@@ -209,6 +210,12 @@ export function loadExternalMcpServers(params: {
     }
   }
 
-  const disabled = new Set(disabledMcpServers.map(s => s.trim().toLowerCase()).filter(Boolean))
-  return [...servers.values()].filter(s => !s.disabled && !disabled.has(s.name.toLowerCase()))
+  return [...servers.values()].filter(s =>
+    !s.disabled && isCustomizationItemAllowed({
+      scope: s.scope,
+      identifiers: [s.name],
+      disabledPatterns: disabledMcpServers,
+      allowGlobalPatterns: allowGlobalMcpServers,
+    }),
+  )
 }

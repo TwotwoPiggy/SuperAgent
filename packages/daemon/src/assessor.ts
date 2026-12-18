@@ -60,6 +60,17 @@ export interface MasterAssessorHost {
   readonly onCandidateQueued?: (entry: PendingCandidateEntry) => void
   readonly autoAssessGraceMs?: number
   readonly autoAssessRunner?: (card: Record<string, unknown>, candidate: Candidate, settings: Settings) => Promise<z.infer<typeof AssessmentSchema>>
+  /**
+   * Optional fast judgement gate (SystemOne / decision model) that runs before the
+   * generative Router LLM. When present and enabled by settings, it owns the assessment;
+   * when it declines, the caller falls back to `autoAssessRunner` or the built-in path.
+   */
+  readonly decisionGate?: (
+    card: Record<string, unknown>,
+    candidate: Candidate,
+    settings: Settings,
+    rules: readonly Rule[],
+  ) => Promise<z.infer<typeof AssessmentSchema> | undefined>
 }
 
 const DEFAULT_PAGE_CHARS = 4000
@@ -125,9 +136,13 @@ export class MasterAssessor implements Assessor {
     const effectiveRules = this.resolveRulesForCandidate(current, settings)
 
     try {
-      const assessment = this.host.autoAssessRunner
-        ? await this.host.autoAssessRunner(entry.card, current, settings)
-        : await this.callHeadlessLlmAssessor(entry.card, settings, effectiveRules)
+      const gated = this.host.decisionGate && settings.eval.decisionGate.enabled
+        ? await this.host.decisionGate(entry.card, current, settings, effectiveRules)
+        : undefined
+      const assessment = gated
+        ?? (this.host.autoAssessRunner
+          ? await this.host.autoAssessRunner(entry.card, current, settings)
+          : await this.callHeadlessLlmAssessor(entry.card, settings, effectiveRules))
       if (!this.pending.has(entry.evalId)) return
       this.decide(entry.triggerId, assessment)
     } catch {

@@ -1,6 +1,6 @@
 /** BYOM (Bring Your Own Machine) Broker, Execution Backend & stateless edge node client implementing Brain-Hand separation. */
 import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
@@ -13,6 +13,13 @@ import {
   maybeRefreshByomStateExpiry, saveByomStateAtomic,
   type ByomControlSignal, type ByomPersistedState, type CliAuthFileMapping, type WsControlConnection,
 } from './byom-enhancements.js'
+import {
+  captureWorkspaceSnapshot, executeApplyEdits, executeBatchSearch, executeQuickOutline, executeRunChecks,
+  rankFuzzyPaths, unwrapRedundantWindowsPowerShell, validateReadonlyGitQuery,
+  type ApplyEditsArgs, type ApplyEditsResult, type BatchSearchArgs, type BatchSearchResult,
+  type QuickOutlineArgs, type QuickOutlineResult, type RunChecksArgs, type RunChecksResult,
+  type WorkspaceSnapshotResult,
+} from './fast-tools/index.js'
 import { ExternalMcpHub } from './mcp-client.js'
 import { safeWorkspacePath, type WorkerExecutionBackend } from './runners/types.js'
 import { syncUntrackedProjectCustomizations } from './worktree.js'
@@ -45,6 +52,11 @@ export type ByomOp =
   | 'prepare_worktree'
   | 'mcp_list_tools'
   | 'mcp_call_tool'
+  | 'batch_search'
+  | 'quick_outline'
+  | 'apply_edits'
+  | 'run_checks'
+  | 'workspace_snapshot'
 
 export interface ByomCommandTask {
   taskId: string
@@ -473,6 +485,143 @@ export function createByomExecutionBackend(
         params: { server, tool, arguments: args },
       }))
     },
+    async batchSearch(args: BatchSearchArgs): Promise<BatchSearchResult> {
+      try {
+        return unwrap(await broker.dispatchOp(nodeId, {
+          op: 'batch_search',
+          cwd: remoteDirectory,
+          ...ownerField,
+          params: args as unknown as Record<string, unknown>,
+        }))
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        // @biz BIZ-20261208-01 [RULE-03]: 旧版 BYOM 边缘节点未实现批处理 op 时自动降级，保持跨版本协议兼容
+        if (!/unsupported byom operation/i.test(msg)) throw err
+        const queries = Array.isArray(args.queries) ? args.queries : []
+        const listing = await this.listFiles('.')
+        const fileNames = listing.entries.map(e => (e.type === 'dir' ? `${e.name}/` : e.name))
+        const blocks: string[] = []
+        let matchCount = 0
+        for (let i = 0; i < queries.length; i++) {
+          const q = queries[i]!
+          if (q.type === 'git') {
+            const gitArgs = validateReadonlyGitQuery(q.pattern)
+            const cmdRes = await this.runCommand(defaultOwnerId || 'byom', `git ${gitArgs.join(' ')}`, 15_000)
+            const out = (cmdRes.stdout || cmdRes.stderr || '').trim()
+            blocks.push(`## Query ${i + 1} [git] ${q.pattern}\n${out || '(no matches)'}`)
+            if (out) matchCount += out.split(/\r?\n/).length
+          } else if (q.type === 'fuzzy') {
+            const hits = rankFuzzyPaths(q.pattern, fileNames, q.maxResults ?? 30)
+            matchCount += hits.length
+            blocks.push(`## Query ${i + 1} [fuzzy] ${q.pattern}\n${hits.join('\n') || '(no matches)'}`)
+          } else {
+            blocks.push(`## Query ${i + 1} [${q.type}] ${q.pattern}\n(legacy node fallback: use list_files/read_file)`)
+          }
+        }
+        return { text: blocks.join('\n\n'), queryCount: queries.length, matchCount, usedRipgrep: false }
+      }
+    },
+    async quickOutline(args: QuickOutlineArgs): Promise<QuickOutlineResult> {
+      try {
+        return unwrap(await broker.dispatchOp(nodeId, {
+          op: 'quick_outline',
+          cwd: remoteDirectory,
+          ...ownerField,
+          params: args as unknown as Record<string, unknown>,
+        }))
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (!/unsupported byom operation/i.test(msg)) throw err
+        const paths = Array.isArray(args.paths) ? args.paths.slice(0, 40) : []
+        const chunks = await Promise.all(paths.map(async p => {
+          try {
+            const f = await this.readFile(p, 1, 80)
+            return `## ${p} (${f.totalLines} lines)\n${f.content.split(/\r?\n/).slice(0, 15).join('\n')}`
+          } catch (e) {
+            return `## ${p}\n(read error: ${e instanceof Error ? e.message : String(e)})`
+          }
+        }))
+        return { text: chunks.join('\n\n'), fileCount: paths.length }
+      }
+    },
+    async applyEdits(args: ApplyEditsArgs): Promise<ApplyEditsResult> {
+      try {
+        return unwrap(await broker.dispatchOp(nodeId, {
+          op: 'apply_edits',
+          cwd: remoteDirectory,
+          ...ownerField,
+          params: args as unknown as Record<string, unknown>,
+        }))
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (!/unsupported byom operation/i.test(msg)) throw err
+        const edits = Array.isArray(args.edits) ? args.edits : []
+        const appliedFiles: string[] = []
+        const failedFiles: Array<{ path: string; error: string }> = []
+        if (!args.dryRun) {
+          for (const entry of edits) {
+            try {
+              if (entry.create !== undefined) {
+                await this.writeFile(entry.path, entry.create)
+                appliedFiles.push(entry.path)
+              } else if (entry.hunks?.length) {
+                for (const h of entry.hunks) {
+                  await this.editFile(entry.path, h.target, h.replacement)
+                }
+                appliedFiles.push(entry.path)
+              }
+            } catch (e) {
+              failedFiles.push({ path: entry.path, error: e instanceof Error ? e.message : String(e) })
+            }
+          }
+        }
+        return {
+          ok: failedFiles.length === 0,
+          appliedFiles,
+          failedFiles,
+          summary: `Legacy BYOM fallback applied ${appliedFiles.length} file(s), ${failedFiles.length} failed.`,
+        }
+      }
+    },
+    async runChecks(args: RunChecksArgs): Promise<RunChecksResult> {
+      try {
+        return unwrap(await broker.dispatchOp(nodeId, {
+          op: 'run_checks',
+          cwd: remoteDirectory,
+          ...ownerField,
+          params: args as unknown as Record<string, unknown>,
+        }))
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (!/unsupported byom operation/i.test(msg)) throw err
+        const commands = Array.isArray(args.commands) ? args.commands : []
+        return await executeRunChecks(remoteDirectory, { ...args, commands }, async (command, timeoutMs) => {
+          const res = await this.runCommand(defaultOwnerId || 'byom', command, timeoutMs)
+          return { exitCode: res.exitCode ?? null, stdout: res.stdout, stderr: res.stderr }
+        })
+      }
+    },
+    async workspaceSnapshot(): Promise<WorkspaceSnapshotResult> {
+      try {
+        return unwrap(await broker.dispatchOp(nodeId, {
+          op: 'workspace_snapshot',
+          cwd: remoteDirectory,
+          ...ownerField,
+        }))
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (!/unsupported byom operation/i.test(msg)) throw err
+        const listing = await this.listFiles('.')
+        const entries = listing.entries.slice(0, 20).map(e => `  ${e.name}${e.type === 'dir' ? '/' : ''}`).join('\n')
+        const text = `Workspace: ${remoteDirectory}\nLayout (1 level):\n${entries || '  (empty)'}`
+        return {
+          text,
+          contentHash: createHash('sha256').update(text, 'utf8').digest('hex'),
+          byteLength: Buffer.byteLength(text, 'utf8'),
+          durationMs: 0,
+        }
+      }
+    },
   }
 }
 
@@ -653,6 +802,46 @@ export class ByomNodeClient {
       const toolArgs = (params.arguments && typeof params.arguments === 'object' ? params.arguments : {}) as Record<string, unknown>
       const data = await hub.callTool(serverName, toolName, toolArgs)
       return { taskId: task.taskId, ok: true, data }
+    }
+    if (op === 'batch_search') {
+      const data = await executeBatchSearch(task.cwd, params as unknown as BatchSearchArgs)
+      return { taskId: task.taskId, ok: true, data }
+    }
+    if (op === 'quick_outline') {
+      const data = await executeQuickOutline(task.cwd, params as unknown as QuickOutlineArgs)
+      return { taskId: task.taskId, ok: true, data }
+    }
+    if (op === 'apply_edits') {
+      const data = await executeApplyEdits(task.cwd, params as unknown as ApplyEditsArgs, {
+        runVerify: async (command, timeoutMs) => {
+          const run = await this.jobs.runCommand(task.ownerId || this.nodeId, unwrapRedundantWindowsPowerShell(command), task.cwd, {
+            timeoutMs,
+            env: { CI: '1' },
+          })
+          return {
+            exitCode: run.exitCode ?? null,
+            output: [run.stdout, run.stderr].filter(Boolean).join('\n') || run.logTail || '',
+          }
+        },
+      })
+      return { taskId: task.taskId, ok: true, data }
+    }
+    if (op === 'run_checks') {
+      const data = await executeRunChecks(task.cwd, params as unknown as RunChecksArgs, async (command, timeoutMs) => {
+        const run = await this.jobs.runCommand(task.ownerId || this.nodeId, command, task.cwd, {
+          timeoutMs,
+          env: { CI: '1' },
+        })
+        return { exitCode: run.exitCode ?? null, stdout: run.stdout, stderr: run.stderr }
+      })
+      return { taskId: task.taskId, ok: true, data }
+    }
+    if (op === 'workspace_snapshot') {
+      const data = await captureWorkspaceSnapshot(task.cwd)
+      return { taskId: task.taskId, ok: true, data }
+    }
+    if (op !== 'exec') {
+      return { taskId: task.taskId, ok: false, error: `Unsupported BYOM operation: ${String(task.op)}` }
     }
 
     // Default op: 'exec' (with optional per-task ephemeral CLI HOME credential lending)

@@ -1,12 +1,24 @@
 /** Built-in pure-Node OpenAI-compatible Full-Duplex Async ReAct runner supporting local & BYOM backends and complete Worker tools. */
+import { performance } from 'node:perf_hooks'
 import {
   PromptCanaryManager, SINGLE_STAGE_SPEC, applyGateDecision, applyPlatformQueryFilters,
-  buildMissingGateRetryPrompt, composePrompt, detectToolExternalWrite, extractPlatformQueryParams,
-  fitStructuredToolResult, readResolvedSkillFile, readResource, resolveCustomizations,
+  buildMissingGateRetryPrompt, coerceTopLevelJsonArrays, composePrompt, computeEquivalentTokens,
+  countLogicalOpsForToolCall, detectToolExternalWrite, extractPlatformQueryParams,
+  extractUsageFromOpenAIResponse, fitStructuredToolResult, pruneCustomizationsForExecution,
+  readResolvedSkillFile, readResource, resolveCustomizations,
   type ResolvedWorkspaceCustomizations, type RoleModel,
 } from '@superagent/core'
+import {
+  executeApplyEdits, executeBatchSearch, executeQuickOutline, executeRunChecks,
+  unwrapRedundantWindowsPowerShell,
+  type ApplyEditsArgs, type BatchSearchArgs, type QuickOutlineArgs, type RunChecksArgs,
+} from '../fast-tools/index.js'
+import { HookRunner } from '../hook-runner.js'
 import { ExternalMcpHub } from '../mcp-client.js'
-import { createLocalExecutionBackend, type LiveWorkerEvent, type WorkerExecutionBackend, type WorkerRunContext, type WorkerRunner } from './types.js'
+import {
+  createLocalExecutionBackend, type LiveWorkerEvent, type WorkerExecutionBackend,
+  type WorkerRunContext, type WorkerRunResult, type WorkerRunTelemetry, type WorkerRunner,
+} from './types.js'
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
@@ -50,6 +62,128 @@ const TOOL_DEFS = [
       name: 'list_files',
       description: 'List files in a directory inside the ticket workspace.',
       parameters: { type: 'object', properties: { path: { type: 'string' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'batch_search',
+      description: 'Run 1..20 parallel queries (text, regex, glob, fuzzy, or read-only git) across the workspace.',
+      parameters: {
+        type: 'object',
+        properties: {
+          queries: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                type: { type: 'string', enum: ['text', 'regex', 'glob', 'fuzzy', 'git'] },
+                pattern: { type: 'string' },
+                path: { type: 'string' },
+                glob: { type: 'string' },
+                caseSensitive: { type: 'boolean' },
+                contextLines: { type: 'number' },
+                maxResults: { type: 'number' },
+                outputMode: { type: 'string', enum: ['content', 'files_with_matches', 'count'] },
+              },
+              required: ['type', 'pattern'],
+            },
+          },
+          maxChars: { type: 'number' },
+        },
+        required: ['queries'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'quick_outline',
+      description: 'Extract structural symbols or signature skeletons with line numbers for up to 40 files.',
+      parameters: {
+        type: 'object',
+        properties: {
+          paths: { type: 'array', items: { type: 'string' } },
+          mode: { type: 'string', enum: ['outline', 'skeleton'] },
+          maxChars: { type: 'number' },
+        },
+        required: ['paths'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'apply_edits',
+      description: 'Atomically apply multi-file edits (create XOR hunks) with drift recovery and optional inline verify.',
+      parameters: {
+        type: 'object',
+        properties: {
+          edits: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                path: { type: 'string' },
+                create: { type: 'string' },
+                overwrite: { type: 'boolean' },
+                hunks: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      target: { type: 'string' },
+                      replacement: { type: 'string' },
+                      startLine: { type: 'number' },
+                      endLine: { type: 'number' },
+                      replaceAll: { type: 'boolean' },
+                    },
+                    required: ['target', 'replacement'],
+                  },
+                },
+              },
+              required: ['path'],
+            },
+          },
+          dryRun: { type: 'boolean' },
+          bestEffort: { type: 'boolean' },
+          diff: { type: 'boolean' },
+          verify: { type: 'string' },
+          verifyTimeoutSec: { type: 'number' },
+          maxVerifyChars: { type: 'number' },
+        },
+        required: ['edits'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'run_checks',
+      description: 'Run 1..12 verification commands concurrently with compact PASS folding and high-signal FAIL logs.',
+      parameters: {
+        type: 'object',
+        properties: {
+          commands: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                command: { type: 'string' },
+                timeoutSec: { type: 'number' },
+              },
+              required: ['command'],
+            },
+          },
+          concurrency: { type: 'number' },
+          timeoutSec: { type: 'number' },
+          outputMode: { type: 'string', enum: ['compact', 'full'] },
+          failFast: { type: 'boolean' },
+          maxChars: { type: 'number' },
+        },
+        required: ['commands'],
+      },
     },
   },
   {
@@ -271,6 +405,23 @@ function formatEventsForPrompt(
   }).join('\n\n---\n\n')
 }
 
+const ARRAY_SCHEMA_PROPS_BY_TOOL: Readonly<Record<string, Record<string, { type: 'array' }>>> = {
+  batch_search: { queries: { type: 'array' } },
+  quick_outline: { paths: { type: 'array' } },
+  apply_edits: { edits: { type: 'array' } },
+  run_checks: { commands: { type: 'array' } },
+}
+
+function coerceToolArgs(toolName: string, args: Record<string, unknown>): Record<string, unknown> {
+  const schemaProps = ARRAY_SCHEMA_PROPS_BY_TOOL[toolName]
+  if (!schemaProps) return args
+  try {
+    return coerceTopLevelJsonArrays(args, schemaProps)
+  } catch {
+    return args
+  }
+}
+
 export class OpenAICompatRunner implements WorkerRunner {
   readonly kind = 'openai-compat' as const
 
@@ -313,17 +464,33 @@ export class OpenAICompatRunner implements WorkerRunner {
     return true
   }
 
-  async run(ctx: WorkerRunContext): Promise<{ reported: boolean; summary?: string }> {
+  async run(ctx: WorkerRunContext): Promise<WorkerRunResult> {
     const fetchImpl = ctx.llmFetch ?? fetch
     const { url, apiKey, model } = this.resolveEndpoint(ctx.settings.executor.model, !!ctx.llmFetch)
     const backend: WorkerExecutionBackend = ctx.backend ?? createLocalExecutionBackend(ctx.directory, ctx.jobs)
     const promptCfg = new PromptCanaryManager(ctx.store, ctx.prompts).resolveForTicket(ctx.ticket.id)
-    const customizations = ctx.customizations ?? resolveCustomizations({
+    const baseCustomizations = ctx.customizations ?? resolveCustomizations({
       workspaceDir: ctx.ticket.execution?.workspaceDir ?? ctx.directory,
       worktreeDir: ctx.directory,
       settings: ctx.settings,
       promptConfig: promptCfg,
     })
+    // @biz BIZ-20261206-01 [RULE-03]: 按工单派单范围确定性裁剪 Skills/MCP，归零时同步卸载对应元工具 Schema
+    const customizations = pruneCustomizationsForExecution(baseCustomizations, ctx.ticket.execution)
+    const effCustCfg = customizations.effectiveCustomizationsConfig
+    const hookRunner = effCustCfg.enableHooks && customizations.hooks.length > 0
+      ? new HookRunner(customizations.hooks, {
+          ticketId: ctx.ticket.id,
+          workspaceDir: ctx.ticket.execution?.workspaceDir ?? ctx.directory,
+          worktreeDir: ctx.directory,
+          homeDir: customizations.homeDir,
+          modelName: model,
+          lastUserInput: ctx.initialPrompt.slice(0, 500),
+          env: ctx.env,
+          enableSessionStart: effCustCfg.enableSessionStartHooks,
+          appendTranscript: entry => ctx.appendTranscript(entry),
+        })
+      : undefined
     const ownsLocalHub = !ctx.mcpHub && !backend.mcpListTools && customizations.mcpServers.length > 0
     const mcpHub = ctx.mcpHub ?? (ownsLocalHub ? new ExternalMcpHub(customizations.mcpServers, ctx.directory) : undefined)
     const eagerBindings = new Map<string, { server: string; tool: string }>()
@@ -341,11 +508,15 @@ export class OpenAICompatRunner implements WorkerRunner {
       }
     }
 
-    const systemPrompt = composePrompt('worker', promptCfg, ctx.settings, {
+    const baseSystemPrompt = composePrompt('worker', promptCfg, ctx.settings, {
       SUPERAGENT_TICKET_ID: ctx.ticket.id,
       SUPERAGENT_DIRECTORY: ctx.directory,
       ...(backend.nodeId ? { SUPERAGENT_BYOM_NODE: backend.nodeId } : {}),
     })
+    const sessionStartCtx = hookRunner ? await hookRunner.runSessionStart(ctx.signal) : ''
+    const systemPrompt = sessionStartCtx
+      ? `${baseSystemPrompt}\n\n[SessionStart Hook Context]\n${sessionStartCtx}`
+      : baseSystemPrompt
 
     const messages: ChatMessage[] = [
       { role: 'system', content: systemPrompt },
@@ -356,21 +527,30 @@ export class OpenAICompatRunner implements WorkerRunner {
     let terminalReport = false
     let retriedMissingGate = false
     let lastSummary = ''
+    let totalInputTokens = 0
+    let totalCacheReadTokens = 0
+    let totalOutputTokens = 0
+    let totalEqTokens = 0
+    let turns = 0
+    let toolCalls = 0
+    let logicalOps = 0
     const isSubStageReadOnly = !!ctx.stageSpec?.readOnly
     const hasSubscribedThreads = (ctx.ticket.channels?.length ?? 0) > 0
       || (((ctx.ticket as unknown as { threads?: unknown[] }).threads?.length ?? 0) > 0)
+    // @biz BIZ-20261208-01 [RULE-01]: 只读阶段与只读发言人回合双重剥离并拦截 apply_edits
     const baseTools = TOOL_DEFS.filter(t => {
       const name = t.function.name
       if (isSubStageReadOnly) {
         // Independent review/verify stages never edit files, send human acks, or mutate thread subscriptions
         return name !== 'write_file'
           && name !== 'edit_file'
+          && name !== 'apply_edits'
           && name !== 'superagent_worker_ack'
           && name !== 'superagent_worker_handback'
           && name !== 'superagent_thread_unrelated'
           && name !== 'superagent_thread_follow'
       }
-      if (ctx.forceReadOnlyTurn && (name === 'write_file' || name === 'edit_file')) {
+      if (ctx.forceReadOnlyTurn && (name === 'write_file' || name === 'edit_file' || name === 'apply_edits')) {
         return false
       }
       if (!hasSubscribedThreads && (name === 'superagent_thread_unrelated' || name === 'superagent_thread_follow')) {
@@ -386,7 +566,11 @@ export class OpenAICompatRunner implements WorkerRunner {
       activeTools.push(MCP_LIST_TOOLS_DEF, MCP_CALL_TOOL_DEF)
       if (mcpHub) {
         const eagerDefs = await mcpHub.getEagerToolDefinitions()
-        for (const item of eagerDefs) {
+        // @biz BIZ-20261208-01 [RULE-03]: 外部 MCP Eager 工具按 (server, tool) 字典序固定排列，防止乱序破坏 Prompt Cache 前缀
+        const sortedEagerDefs = [...eagerDefs].sort(
+          (a, b) => a.server.localeCompare(b.server) || a.tool.name.localeCompare(b.tool.name),
+        )
+        for (const item of sortedEagerDefs) {
           const alias = `mcp__${item.server.replace(/[^a-zA-Z0-9_-]/g, '_')}__${item.tool.name.replace(/[^a-zA-Z0-9_-]/g, '_')}`
           if (eagerBindings.has(alias) || activeTools.some(t => t.function.name === alias)) continue
           eagerBindings.set(alias, { server: item.server, tool: item.tool.name })
@@ -419,7 +603,9 @@ export class OpenAICompatRunner implements WorkerRunner {
 
         let data: {
           choices?: Array<{ message?: { content?: string | null; tool_calls?: ChatMessage['tool_calls'] } }>
+          usage?: unknown
         }
+        const llmStartMs = performance.now()
         try {
           const res = await fetchImpl(url, {
             method: 'POST',
@@ -445,20 +631,125 @@ export class OpenAICompatRunner implements WorkerRunner {
         } finally {
           clearTimeout(reqTimer)
         }
+        const llmLatencyMs = Math.round(performance.now() - llmStartMs)
         const msg = data.choices?.[0]?.message
         if (!msg) break
 
+        turns++
+        const usageSample = extractUsageFromOpenAIResponse(data.usage)
+        const stepEqTokens = usageSample ? computeEquivalentTokens(usageSample) : 0
+        if (usageSample) {
+          totalInputTokens += usageSample.inputTokens
+          totalCacheReadTokens += usageSample.cacheReadTokens
+          totalOutputTokens += usageSample.outputTokens
+          totalEqTokens = Math.round((totalEqTokens + stepEqTokens) * 100) / 100
+        }
+
         messages.push({ role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls ? { tool_calls: msg.tool_calls } : {}) })
-        ctx.appendTranscript({ step, role: 'assistant', content: msg.content, toolCalls: msg.tool_calls?.map(t => t.function.name) })
+        ctx.appendTranscript({
+          step,
+          role: 'assistant',
+          content: msg.content,
+          toolCalls: msg.tool_calls?.map(t => t.function.name),
+          meta: {
+            ...(usageSample ? { usage: usageSample, eqTokens: stepEqTokens } : {}),
+            llmLatencyMs,
+          },
+        })
         if (msg.content) lastSummary = msg.content
 
         if (msg.tool_calls?.length) {
           for (const call of msg.tool_calls) {
-            const out = await this.execTool(
-              ctx, backend, call.function.name, call.function.arguments,
-              { customizations, mcpHub, eagerBindings, lookupErrorHint: lookupDedupErrorHint },
-            )
-            if (out && typeof out === 'object' && (out as { status?: unknown }).status === 'awaiting_confirmation') {
+            let parsedCallArgs = (() => {
+              try { return JSON.parse(call.function.arguments || '{}') as Record<string, unknown> } catch { return {} }
+            })()
+            parsedCallArgs = coerceToolArgs(call.function.name, parsedCallArgs)
+            const mcpTarget = call.function.name === 'mcp_call_tool'
+              ? { server: String(parsedCallArgs.server ?? ''), tool: String(parsedCallArgs.tool ?? '') }
+              : eagerBindings.get(call.function.name)
+
+            let effectiveRawArgs = call.function.arguments
+            let preBlockedOut: Record<string, unknown> | undefined
+            let rewrittenKeys: readonly string[] | undefined
+
+            if (hookRunner?.hasHandlers('PreToolUse')) {
+              const preRes = await hookRunner.runPreToolUse(
+                {
+                  callId: call.id,
+                  toolName: call.function.name,
+                  args: parsedCallArgs,
+                  stepIdx: step,
+                  mcpTarget,
+                },
+                ctx.signal,
+              )
+              if (preRes.blocked) {
+                preBlockedOut = {
+                  blocked: true,
+                  status: 'denied_by_hook',
+                  error: preRes.reason ?? `Blocked by PreToolUse hook on ${call.function.name}`,
+                }
+              } else if (preRes.rewrittenKeys?.length) {
+                // @biz BIZ-20261206-01 [RULE-04]: Hook overwrite 改写后的参数仍必须经过 execTool 内的只读门禁与 ExternalWriteGuardrail
+                parsedCallArgs = coerceToolArgs(call.function.name, preRes.args)
+                effectiveRawArgs = JSON.stringify(parsedCallArgs)
+                rewrittenKeys = preRes.rewrittenKeys
+              }
+            }
+
+            toolCalls++
+            const toolExecStartMs = performance.now()
+            let out: unknown = preBlockedOut
+              ?? await this.execTool(
+                ctx, backend, call.function.name, effectiveRawArgs,
+                { customizations, mcpHub, eagerBindings, hookRunner, lookupErrorHint: lookupDedupErrorHint, stepIdx: step },
+              )
+            const toolExecMs = Math.round(performance.now() - toolExecStartMs)
+            const opCount = countLogicalOpsForToolCall(call.function.name, parsedCallArgs)
+            logicalOps += opCount
+            ctx.appendTranscript({
+              step,
+              role: 'tool_call',
+              toolName: call.function.name,
+              meta: {
+                args: parsedCallArgs,
+                logicalOps: opCount,
+                toolExecMs,
+              },
+            })
+
+            if (!preBlockedOut && rewrittenKeys?.length && out && typeof out === 'object' && !Array.isArray(out)) {
+              out = { ...(out as Record<string, unknown>), hookRewrittenKeys: rewrittenKeys }
+            }
+
+            const isAwaitingConfirmation = !!(out && typeof out === 'object' && (out as { status?: unknown }).status === 'awaiting_confirmation')
+            if (!preBlockedOut && !isAwaitingConfirmation && hookRunner?.hasHandlers('PostToolUse')) {
+              const toolError = out && typeof out === 'object' && 'error' in out
+                ? String((out as { error: unknown }).error)
+                : (out && typeof out === 'object' && 'exitCode' in out && typeof (out as { exitCode: unknown }).exitCode === 'number' && (out as { exitCode: number }).exitCode !== 0
+                    ? `exit status ${(out as { exitCode: number }).exitCode}`
+                    : undefined)
+              const postRes = await hookRunner.runPostToolUse(
+                {
+                  callId: call.id,
+                  toolName: call.function.name,
+                  args: parsedCallArgs,
+                  stepIdx: step,
+                  toolError,
+                  mcpTarget,
+                },
+                ctx.signal,
+              )
+              if (postRes.overwriteResult !== undefined) {
+                out = { text: postRes.overwriteResult }
+              } else if (postRes.diagnostic) {
+                out = (out && typeof out === 'object' && !Array.isArray(out))
+                  ? { ...(out as Record<string, unknown>), hookDiagnostic: postRes.diagnostic }
+                  : { result: out, hookDiagnostic: postRes.diagnostic }
+              }
+            }
+
+            if (isAwaitingConfirmation) {
               reported = true
               terminalReport = true
             }
@@ -466,18 +757,15 @@ export class OpenAICompatRunner implements WorkerRunner {
               reported = true
               terminalReport = true
             }
-            if (call.function.name === 'superagent_worker_report' && !(out && typeof out === 'object' && 'error' in out)) {
+            if (call.function.name === 'superagent_worker_report' && !(out && typeof out === 'object' && ('error' in out || (out as { blockedByStopHook?: unknown }).blockedByStopHook === true))) {
               reported = true
               const latestTicket = ctx.store.tickets.get(ctx.ticket.id)
               const latestAssign = latestTicket?.assignments.find(a => a.id === ctx.assignment.id)
               const st = latestAssign?.report?.state
-              if (latestTicket?.ended || argsStateIsTerminal(call.function.arguments) || (st && ['ready', 'dropped', 'blocked', 'failed'].includes(st))) {
+              if (latestTicket?.ended || argsStateIsTerminal(effectiveRawArgs) || (st && ['ready', 'dropped', 'blocked', 'failed'].includes(st))) {
                 terminalReport = true
               }
             }
-            const parsedCallArgs = (() => {
-              try { return JSON.parse(call.function.arguments || '{}') as Record<string, unknown> } catch { return {} }
-            })()
             const { fields, ids } = extractPlatformQueryParams(parsedCallArgs)
             const projectedOut = applyPlatformQueryFilters(out, { fields, ids })
             const fittedOut = fitStructuredToolResult(call.function.name, projectedOut)
@@ -528,6 +816,20 @@ export class OpenAICompatRunner implements WorkerRunner {
           if (woke) continue
         }
 
+        if (hookRunner?.hasHandlers('Stop') && step + 1 < this.maxTurns) {
+          const stopRes = await hookRunner.runStop(
+            {
+              terminationReason: 'NO_TOOL_CALL',
+              fullyIdle: !(await backend.hasRunningJobs(ctx.ticket.id)),
+            },
+            ctx.signal,
+          )
+          if (stopRes.shouldContinue) {
+            messages.push({ role: 'user', content: `[Stop Hook] ${stopRes.reason ?? 'Please continue and finish pending requirements.'}` })
+            continue
+          }
+        }
+
         // Missing-gate 1-turn retry nudge (LoopForge `appendSubmitGateInstruction(..., retry=true)`):
         // If the model exited with plain text and zero active background jobs without submitting a gate/report, retry once.
         if (!reported && !retriedMissingGate && step + 1 < this.maxTurns) {
@@ -545,7 +847,22 @@ export class OpenAICompatRunner implements WorkerRunner {
       }
     }
 
-    return { reported, summary: lastSummary }
+    const telemetry: WorkerRunTelemetry | undefined = turns > 0
+      ? {
+          inputTokens: totalInputTokens,
+          cacheReadTokens: totalCacheReadTokens,
+          outputTokens: totalOutputTokens,
+          eqTokens: totalEqTokens,
+          turns,
+          toolCalls,
+          logicalOps,
+        }
+      : undefined
+    if (telemetry) {
+      ctx.onRunTelemetry?.(telemetry)
+    }
+
+    return { reported, summary: lastSummary, ...(telemetry ? { telemetry } : {}) }
   }
 
   private async invokeExternalMcp(
@@ -615,6 +932,109 @@ export class OpenAICompatRunner implements WorkerRunner {
     return result
   }
 
+  private async evaluateSubcommandGate(
+    ctx: WorkerRunContext,
+    parentToolName: string,
+    rawCommand: string,
+    ext: { hookRunner?: HookRunner; stepIdx: number },
+  ): Promise<
+    | { allowed: true; command: string }
+    | { allowed: false; blockedResult: Record<string, unknown> }
+  > {
+    let command = unwrapRedundantWindowsPowerShell(rawCommand)
+    if (ctx.guardrail) {
+      const decision = await ctx.guardrail.evaluate({
+        ownerId: ctx.ticket.id,
+        tool: parentToolName,
+        args: { command },
+        actionSource: 'command',
+      })
+      if (decision.outcome === 'confirm') {
+        return {
+          allowed: false,
+          blockedResult: {
+            blocked: true,
+            status: 'awaiting_confirmation',
+            category: decision.category,
+            fingerprint: decision.fingerprint,
+            message: decision.message,
+          },
+        }
+      }
+      if (decision.outcome === 'deny') {
+        return {
+          allowed: false,
+          blockedResult: {
+            blocked: true,
+            status: 'denied',
+            category: decision.category,
+            fingerprint: decision.fingerprint,
+            retryForbidden: true,
+            error: decision.message,
+          },
+        }
+      }
+    }
+    if (ext.hookRunner?.hasHandlers('PreToolUse')) {
+      const preRes = await ext.hookRunner.runPreToolUse(
+        {
+          callId: `${parentToolName}-sub-${Date.now().toString(36)}`,
+          toolName: 'run_command',
+          args: { command },
+          stepIdx: ext.stepIdx,
+        },
+        ctx.signal,
+      )
+      if (preRes.blocked) {
+        return {
+          allowed: false,
+          blockedResult: {
+            blocked: true,
+            status: 'denied_by_hook',
+            error: preRes.reason ?? `Blocked by PreToolUse hook on ${command}`,
+          },
+        }
+      }
+      if (preRes.rewrittenKeys?.length && typeof preRes.args.command === 'string') {
+        command = unwrapRedundantWindowsPowerShell(preRes.args.command)
+        if (ctx.guardrail) {
+          const recheck = await ctx.guardrail.evaluate({
+            ownerId: ctx.ticket.id,
+            tool: parentToolName,
+            args: { command },
+            actionSource: 'command',
+          })
+          if (recheck.outcome === 'confirm') {
+            return {
+              allowed: false,
+              blockedResult: {
+                blocked: true,
+                status: 'awaiting_confirmation',
+                category: recheck.category,
+                fingerprint: recheck.fingerprint,
+                message: recheck.message,
+              },
+            }
+          }
+          if (recheck.outcome === 'deny') {
+            return {
+              allowed: false,
+              blockedResult: {
+                blocked: true,
+                status: 'denied',
+                category: recheck.category,
+                fingerprint: recheck.fingerprint,
+                retryForbidden: true,
+                error: recheck.message,
+              },
+            }
+          }
+        }
+      }
+    }
+    return { allowed: true, command }
+  }
+
   private async execTool(
     ctx: WorkerRunContext,
     backend: WorkerExecutionBackend,
@@ -624,12 +1044,15 @@ export class OpenAICompatRunner implements WorkerRunner {
       customizations: ResolvedWorkspaceCustomizations
       mcpHub?: ExternalMcpHub
       eagerBindings: Map<string, { server: string; tool: string }>
+      hookRunner?: HookRunner
       lookupErrorHint?: (errorText: string) => string | undefined
+      stepIdx: number
     },
   ): Promise<unknown> {
     try {
-      const args = JSON.parse(rawArgs || '{}') as Record<string, unknown>
-      if ((ctx.stageSpec?.readOnly || ctx.forceReadOnlyTurn) && (name === 'write_file' || name === 'edit_file')) {
+      const parsedRaw = JSON.parse(rawArgs || '{}') as Record<string, unknown>
+      const args = coerceToolArgs(name, parsedRaw)
+      if ((ctx.stageSpec?.readOnly || ctx.forceReadOnlyTurn) && (name === 'write_file' || name === 'edit_file' || name === 'apply_edits')) {
         return {
           error: `Tool "${name}" is disabled (${ctx.forceReadOnlyTurn ? 'speaker is read-only' : `read-only stage "${ctx.stageSpec?.id}"`}).`,
         }
@@ -649,6 +1072,92 @@ export class OpenAICompatRunner implements WorkerRunner {
       }
       if (name === 'list_files') {
         return await backend.listFiles(String(args.path ?? '.'))
+      }
+      if (name === 'batch_search') {
+        const searchArgs = args as unknown as BatchSearchArgs
+        return backend.batchSearch
+          ? await backend.batchSearch(searchArgs)
+          : await executeBatchSearch(ctx.directory, searchArgs)
+      }
+      if (name === 'quick_outline') {
+        const outlineArgs = args as unknown as QuickOutlineArgs
+        return backend.quickOutline
+          ? await backend.quickOutline(outlineArgs)
+          : await executeQuickOutline(ctx.directory, outlineArgs)
+      }
+      if (name === 'apply_edits') {
+        const editArgs = args as unknown as ApplyEditsArgs
+        let effectiveVerify = typeof editArgs.verify === 'string' && editArgs.verify.trim()
+          ? editArgs.verify.trim()
+          : undefined
+        if (effectiveVerify) {
+          const gate = await this.evaluateSubcommandGate(ctx, 'apply_edits', effectiveVerify, ext)
+          if (!gate.allowed) {
+            return gate.blockedResult
+          }
+          effectiveVerify = gate.command
+        }
+        if (backend.kind === 'byom' && backend.applyEdits) {
+          return await backend.applyEdits({
+            ...editArgs,
+            ...(effectiveVerify ? { verify: effectiveVerify } : {}),
+          })
+        }
+        const applyNoVerify = backend.applyEdits
+          ? await backend.applyEdits({ ...editArgs, verify: undefined })
+          : await executeApplyEdits(ctx.directory, { ...editArgs, verify: undefined })
+
+        if (!editArgs.dryRun && applyNoVerify.appliedFiles.length > 0 && effectiveVerify) {
+          const timeoutMs = Math.min(Math.max(1000, Math.round((editArgs.verifyTimeoutSec ?? 45) * 1000)), 60_000)
+          const runRes = await backend.runCommand(ctx.ticket.id, effectiveVerify, timeoutMs, {
+            ...ctx.env,
+            CI: ctx.env.CI ?? '1',
+          })
+          const rawOutput = [runRes.stdout, runRes.stderr].filter(Boolean).join('\n') || runRes.logTail || ''
+          const exitCode = runRes.exitCode ?? (runRes.completed ? 0 : null)
+          return {
+            ...applyNoVerify,
+            ok: applyNoVerify.ok && exitCode === 0,
+            verify: {
+              command: effectiveVerify,
+              exitCode,
+              output: rawOutput,
+            },
+          }
+        }
+        return applyNoVerify
+      }
+      if (name === 'run_checks') {
+        const checkArgs = args as unknown as RunChecksArgs
+        const rawCmds = Array.isArray(checkArgs.commands) ? checkArgs.commands : []
+        const gatedCommands: Array<{ name?: string; command: string; timeoutSec?: number }> = []
+        for (const item of rawCmds) {
+          const spec = typeof item === 'string' ? { command: item } : item
+          if (!spec || typeof spec.command !== 'string' || !spec.command.trim()) {
+            throw new Error('Each entry in run_checks.commands must have a non-empty command')
+          }
+          const gate = await this.evaluateSubcommandGate(ctx, 'run_checks', spec.command, ext)
+          if (!gate.allowed) {
+            return gate.blockedResult
+          }
+          gatedCommands.push({ ...spec, command: gate.command })
+        }
+        const normalizedArgs: RunChecksArgs = { ...checkArgs, commands: gatedCommands }
+        if (backend.kind === 'byom' && backend.runChecks) {
+          return await backend.runChecks(normalizedArgs)
+        }
+        return await executeRunChecks(ctx.directory, normalizedArgs, async (command, timeoutMs) => {
+          const res = await backend.runCommand(ctx.ticket.id, command, timeoutMs, {
+            ...ctx.env,
+            CI: ctx.env.CI ?? '1',
+          })
+          return {
+            exitCode: res.exitCode ?? null,
+            stdout: res.stdout,
+            stderr: res.stderr,
+            error: res.completed ? undefined : 'Timed out / moved to background',
+          }
+        })
       }
       if (name === 'run_command') {
         const commandStr = String(args.command ?? '')
@@ -756,6 +1265,22 @@ export class OpenAICompatRunner implements WorkerRunner {
         return ctx.engine.reply({ purpose: 'acknowledgement', ticketId: ctx.ticket.id, triggerId: String(args.trigger_id), text: String(args.text) })
       }
       if (name === 'submit_gate_result') {
+        if (!ctx.stageSpec?.readOnly && args.decision === 'pass' && ext.hookRunner?.hasHandlers('Stop')) {
+          const stopRes = await ext.hookRunner.runStop(
+            {
+              terminationReason: 'TERMINAL_STEP_TYPE',
+              fullyIdle: !(await backend.hasRunningJobs(ctx.ticket.id)),
+            },
+            ctx.signal,
+          )
+          if (stopRes.shouldContinue) {
+            return {
+              accepted: false,
+              blockedByStopHook: true,
+              reason: stopRes.reason ?? 'Stop hook requested continuation before passing gate.',
+            }
+          }
+        }
         if (ctx.submitGateResult) {
           return await ctx.submitGateResult(args)
         }
@@ -771,6 +1296,22 @@ export class OpenAICompatRunner implements WorkerRunner {
         return { accepted: true, stage: ctx.stageSpec?.id ?? 'single', decision: parsed.decision, nextAction: action.kind }
       }
       if (name === 'superagent_worker_report') {
+        if (!ctx.stageSpec?.readOnly && args.state === 'ready' && ext.hookRunner?.hasHandlers('Stop')) {
+          const stopRes = await ext.hookRunner.runStop(
+            {
+              terminationReason: 'TERMINAL_STEP_TYPE',
+              fullyIdle: !(await backend.hasRunningJobs(ctx.ticket.id)),
+            },
+            ctx.signal,
+          )
+          if (stopRes.shouldContinue) {
+            return {
+              reported: false,
+              blockedByStopHook: true,
+              reason: stopRes.reason ?? 'Stop hook requested continuation before marking ticket ready.',
+            }
+          }
+        }
         if (typeof args.pr_number === 'number') {
           ctx.engine.bindThread(ctx.ticket.id, { source: 'github', id: String(args.pr_number) }, true)
         }

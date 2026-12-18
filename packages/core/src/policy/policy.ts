@@ -123,6 +123,31 @@ export const EvalConfigSchema = z.object({
   timeoutSeconds: z.number().int().min(LIMITS.evalTimeoutSeconds.min).max(LIMITS.evalTimeoutSeconds.max).default(120),
   model: RoleModelSchema.nullable().default(null),
   autoAssessHeadless: z.boolean().default(true),
+  /**
+   * Decision-model gate for unattended assessment. `off` keeps the generative Router LLM
+   * path; `on` routes proactive candidates through SystemOne first.
+   */
+  decisionGate: z.object({
+    enabled: z.boolean().default(false),
+    endpoint: z.string().trim().default('https://discovery-api.intern-ai.org.cn/v1/systemone'),
+    model: z.string().trim().default('intern-decision-4b'),
+    apiKeyEnv: z.string().trim().default('SYSTEMONE_API_KEY'),
+    timeoutSeconds: z.number().int().min(5).max(300).default(30),
+    /** P(yes) above which a policy rule counts as matched. */
+    matchThreshold: z.number().min(0.01).max(0.99).default(0.5),
+    /** Lower edge of the abstain band; matched answers below it are confidently negative. */
+    abstainLow: z.number().min(0).max(0.99).default(0.35),
+    /** Upper edge of the abstain band; accept-supporting answers below it hand back. */
+    abstainHigh: z.number().min(0.01).max(1).default(0.65),
+    minChoiceConfidence: z.number().min(0).max(1).default(0.2),
+    /**
+     * Off by default: title/scope/worktree_name are derived deterministically from the
+     * matched rule and the original trigger, which is reproducible and adds no second model
+     * call on the accept path. Turn on to let the generative model write those fields when
+     * deterministic output proves too coarse in practice.
+     */
+    materializeWithGenerative: z.boolean().default(false),
+  }).strict().default(() => ({ enabled: false, endpoint: 'https://discovery-api.intern-ai.org.cn/v1/systemone', model: 'intern-decision-4b', apiKeyEnv: 'SYSTEMONE_API_KEY', timeoutSeconds: 30, matchThreshold: 0.5, abstainLow: 0.35, abstainHigh: 0.65, minChoiceConfidence: 0.2, materializeWithGenerative: false })),
 }).strict()
 
 const CommandNameSchema = z.string().regex(/^[A-Za-z0-9._-]+$/).refine(name => name !== '.' && name !== '..', 'Not a command name')
@@ -169,14 +194,24 @@ export const BridgesConfigSchema = z.object({
   zhifangsi: z.boolean().default(true),
   yongle: z.boolean().default(true),
   sansheng: z.boolean().default(true),
+  agyFast: z.boolean().default(true),
 }).strict()
 
 export const CustomizationsConfigSchema = z.object({
   ecosystemCompat: z.boolean().default(true),
   enableExternalMcp: z.boolean().default(true),
+  enableHooks: z.boolean().default(true),
+  enableSessionStartHooks: z.boolean().default(false),
+  enableGlobalEcosystemHooks: z.boolean().default(false),
   disabledRules: z.array(z.string()).default([]),
   disabledSkills: z.array(z.string()).default([]),
   disabledMcpServers: z.array(z.string()).default([]),
+  disabledHooks: z.array(z.string()).default([]),
+  // @biz BIZ-20261206-01 [RULE-01]: undefined 默认全量继承向后兼容，显式 [] 表示屏蔽全部全局项
+  allowGlobalRules: z.array(z.string()).optional(),
+  allowGlobalSkills: z.array(z.string()).optional(),
+  allowGlobalMcpServers: z.array(z.string()).optional(),
+  allowGlobalHooks: z.array(z.string()).optional(),
 }).strict()
 export type CustomizationsConfig = z.infer<typeof CustomizationsConfigSchema>
 

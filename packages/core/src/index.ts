@@ -1,5 +1,7 @@
 export * from './domain/index.js'
 export * from './infra/text.js'
+export * from './infra/output-filter.js'
+export * from './infra/arg-validation.js'
 export * from './infra/health.js'
 export * from './infra/cache.js'
 export * from './infra/kv.js'

@@ -64,6 +64,18 @@ function createMutatingBackendTracker(baseBackend: WorkerExecutionBackend, direc
       }
       return res
     },
+    ...(baseBackend.applyEdits ? {
+      async applyEdits(args: Parameters<NonNullable<WorkerExecutionBackend['applyEdits']>>[0]) {
+        const res = await baseBackend.applyEdits!(args)
+        for (const p of res.appliedFiles) {
+          if (!isInternalIgnoredDiffPath(p)) {
+            touchedPaths.add(p)
+            trackedLineDelta += 1
+          }
+        }
+        return res
+      },
+    } : {}),
   }
 
   return {

@@ -1,11 +1,18 @@
 /** Shared interfaces for Headless/BYOM Worker runners, full-duplex event channels, execution backends, and persistent transcripts. */
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import {
   collectHostEnvSecrets, redactStructuredArgs,
   type Assignment, type EngineForExecutor, type KnowledgeProvider, type Prompts, type ResolvedWorkspaceCustomizations, type Settings, type StageNodeSpec, type Store, type Ticket, type TicketInput, type TranscriptProvider,
 } from '@superagent/core'
 import type { AsyncJobManager, RunCommandOptions, RunCommandResult } from '../async-jobs.js'
+import {
+  captureWorkspaceSnapshot, executeApplyEdits, executeBatchSearch, executeQuickOutline, executeRunChecks,
+  unwrapRedundantWindowsPowerShell,
+  type ApplyEditsArgs, type ApplyEditsResult, type BatchSearchArgs, type BatchSearchResult,
+  type QuickOutlineArgs, type QuickOutlineResult, type RunChecksArgs, type RunChecksResult,
+  type WorkspaceSnapshotResult,
+} from '../fast-tools/index.js'
 import type { ExternalWriteGuardrail } from '../guardrail-service.js'
 import type { ExternalMcpHub } from '../mcp-client.js'
 
@@ -26,6 +33,11 @@ export interface WorkerExecutionBackend {
   hasRunningJobs(ownerId: string): Promise<boolean>
   mcpListTools?(server?: string, tool?: string): Promise<Record<string, unknown>>
   mcpCallTool?(server: string, tool: string, args: Record<string, unknown>): Promise<unknown>
+  batchSearch?(args: BatchSearchArgs): Promise<BatchSearchResult>
+  quickOutline?(args: QuickOutlineArgs): Promise<QuickOutlineResult>
+  applyEdits?(args: ApplyEditsArgs): Promise<ApplyEditsResult>
+  runChecks?(args: RunChecksArgs): Promise<RunChecksResult>
+  workspaceSnapshot?(): Promise<WorkspaceSnapshotResult>
 }
 
 export interface ErrorHintMatch {
@@ -53,6 +65,22 @@ export interface WorkerToolContext {
   errorHintLookup?: ErrorHintLookup
 }
 
+export interface WorkerRunTelemetry {
+  inputTokens: number
+  cacheReadTokens: number
+  outputTokens: number
+  eqTokens: number
+  turns: number
+  toolCalls: number
+  logicalOps: number
+}
+
+export interface WorkerRunResult {
+  reported: boolean
+  summary?: string
+  telemetry?: WorkerRunTelemetry
+}
+
 export interface WorkerRunContext extends WorkerToolContext {
   initialPrompt: string
   signal: AbortSignal
@@ -65,11 +93,12 @@ export interface WorkerRunContext extends WorkerToolContext {
   stageSpec?: StageNodeSpec
   forceReadOnlyTurn?: boolean
   submitGateResult?: (raw: unknown) => Promise<{ accepted: boolean; stage: string; decision: string; nextAction: string }>
+  onRunTelemetry?: (telemetry: WorkerRunTelemetry) => void
 }
 
 export interface WorkerRunner {
   readonly kind: 'dsh-cli' | 'openai-compat'
-  run(ctx: WorkerRunContext): Promise<{ reported: boolean; summary?: string }>
+  run(ctx: WorkerRunContext): Promise<WorkerRunResult>
 }
 
 function resolveRealSafe(p: string): string {
@@ -193,6 +222,45 @@ export function createLocalExecutionBackend(
     async hasRunningJobs(ownerId: string) {
       return jobs.list(ownerId).some(j => j.status === 'running')
     },
+    async batchSearch(args: BatchSearchArgs) {
+      return await executeBatchSearch(directory, args)
+    },
+    async quickOutline(args: QuickOutlineArgs) {
+      return await executeQuickOutline(directory, args)
+    },
+    async applyEdits(args: ApplyEditsArgs) {
+      return await executeApplyEdits(directory, args, {
+        runVerify: async (command, timeoutMs) => {
+          const res = await jobs.runCommand('local-apply-edits', unwrapRedundantWindowsPowerShell(command), directory, {
+            ...jobDefaults,
+            timeoutMs,
+            env: { CI: '1' },
+          })
+          return {
+            exitCode: res.exitCode ?? null,
+            output: [res.stdout, res.stderr].filter(Boolean).join('\n') || res.logTail || '',
+          }
+        },
+      })
+    },
+    async runChecks(args: RunChecksArgs) {
+      return await executeRunChecks(directory, args, async (command, timeoutMs) => {
+        const res = await jobs.runCommand('local-run-checks', command, directory, {
+          ...jobDefaults,
+          timeoutMs,
+          env: { CI: '1' },
+        })
+        return {
+          exitCode: res.exitCode ?? null,
+          stdout: res.stdout,
+          stderr: res.stderr,
+          error: res.completed ? undefined : 'Timed out / moved to background',
+        }
+      })
+    },
+    async workspaceSnapshot() {
+      return await captureWorkspaceSnapshot(directory)
+    },
   }
 }
 
@@ -245,11 +313,41 @@ export class LiveWorkerSession {
   }
 }
 
+function sanitizeTranscriptEntry(entry: Record<string, unknown>): Record<string, unknown> {
+  const { redacted } = redactStructuredArgs(entry, collectHostEnvSecrets(process.env))
+  const origMeta = entry.meta
+  const redMeta = redacted.meta
+  if (
+    origMeta && typeof origMeta === 'object' && !Array.isArray(origMeta)
+    && redMeta && typeof redMeta === 'object' && !Array.isArray(redMeta)
+  ) {
+    const om = origMeta as Record<string, unknown>
+    const rm = redMeta as Record<string, unknown>
+    // @biz BIZ-20261208-01 [RULE-03]: 保留数值型 Token 遥测计数器，避免被核心脱敏正则误判为密钥字符串
+    if (typeof om.eqTokens === 'number' && Number.isFinite(om.eqTokens)) {
+      rm.eqTokens = om.eqTokens
+    }
+    if (om.usage && typeof om.usage === 'object' && !Array.isArray(om.usage)) {
+      const ou = om.usage as Record<string, unknown>
+      const ru = (rm.usage && typeof rm.usage === 'object' && !Array.isArray(rm.usage))
+        ? (rm.usage as Record<string, unknown>)
+        : {}
+      for (const k of ['inputTokens', 'cacheReadTokens', 'outputTokens'] as const) {
+        if (typeof ou[k] === 'number' && Number.isFinite(ou[k])) {
+          ru[k] = ou[k]
+        }
+      }
+      rm.usage = ru
+    }
+  }
+  return redacted
+}
+
 export class InMemoryTranscriptStore implements TranscriptProvider {
   private readonly entries = new Map<string, Record<string, unknown>[]>()
 
   append(ticketId: string, entry: Record<string, unknown>): void {
-    const { redacted } = redactStructuredArgs(entry, collectHostEnvSecrets(process.env))
+    const redacted = sanitizeTranscriptEntry(entry)
     let list = this.entries.get(ticketId)
     if (!list) {
       list = []
@@ -262,6 +360,11 @@ export class InMemoryTranscriptStore implements TranscriptProvider {
   async inspect(ticketId: string, limit = 30): Promise<readonly Record<string, unknown>[]> {
     const list = this.entries.get(ticketId) ?? []
     return list.slice(-limit)
+  }
+
+  listRecent(limit = 20): Array<{ ticketId: string; entries: Record<string, unknown>[] }> {
+    const all = [...this.entries.entries()].reverse().slice(0, Math.max(0, limit))
+    return all.map(([ticketId, entries]) => ({ ticketId, entries: [...entries] }))
   }
 }
 
@@ -279,7 +382,7 @@ export class FileTranscriptStore implements TranscriptProvider {
   }
 
   append(ticketId: string, entry: Record<string, unknown>): void {
-    const { redacted } = redactStructuredArgs(entry, collectHostEnvSecrets(process.env))
+    const redacted = sanitizeTranscriptEntry(entry)
     const record = { at: new Date().toISOString(), ...redacted }
     let list = this.cache.get(ticketId)
     if (!list) {
@@ -316,5 +419,24 @@ export class FileTranscriptStore implements TranscriptProvider {
       if (list.length) this.cache.set(ticketId, list)
     }
     return list.slice(-limit)
+  }
+
+  listRecent(limit = 20): Array<{ ticketId: string; entries: Record<string, unknown>[] }> {
+    if (!existsSync(this.dir)) return []
+    const files = readdirSync(this.dir)
+      .filter(name => name.endsWith('.jsonl'))
+      .map(name => {
+        const full = join(this.dir, name)
+        let mtimeMs = 0
+        try { mtimeMs = statSync(full).mtimeMs } catch { /* ignore */ }
+        return { ticketId: basename(name, '.jsonl'), mtimeMs }
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, Math.max(0, limit))
+
+    return files.map(({ ticketId }) => {
+      const entries = this.cache.get(ticketId) ?? this.loadFromDisk(ticketId)
+      return { ticketId, entries: [...entries] }
+    })
   }
 }

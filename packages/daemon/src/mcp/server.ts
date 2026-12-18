@@ -1,6 +1,6 @@
 /** Zero-dependency JSON-RPC 2.0 MCP Server bridging stdio IDE clients to the shared Daemon RPC (or embedded Runtime fallback). */
 import { createInterface } from 'node:readline'
-import { applyPlatformQueryFilters, extractPlatformQueryParams, fitStructuredToolResult } from '@superagent/core'
+import { applyPlatformQueryFilters, coerceTopLevelJsonArrays, extractPlatformQueryParams, fitStructuredToolResult, parseMaybeJsonArray } from '@superagent/core'
 import { SUPERAGENT_MCP_TOOLS, type McpToolDefinition } from './tools.js'
 import { SuperAgentRuntime } from '../runtime.js'
 
@@ -67,7 +67,19 @@ export function createMcpMessageHandler(
           return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${name}` } }
         }
         const { cleanArgs, fields, ids } = extractPlatformQueryParams(rawArgs)
-        const rawData = await dispatch(def.rpcMethod, cleanArgs)
+        const schemaProps = (def.inputSchema as { properties?: Record<string, { type?: unknown }> })?.properties
+        const coercedArgs = coerceTopLevelJsonArrays(cleanArgs, schemaProps)
+        if (Array.isArray(coercedArgs.decisions)) {
+          coercedArgs.decisions = coercedArgs.decisions.map(item => {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) return item
+            const rec = { ...(item as Record<string, unknown>) }
+            if (typeof rec.focus_paths === 'string') rec.focus_paths = parseMaybeJsonArray(rec.focus_paths, 'focus_paths')
+            if (typeof rec.allow_skills === 'string') rec.allow_skills = parseMaybeJsonArray(rec.allow_skills, 'allow_skills')
+            if (typeof rec.allow_mcp === 'string') rec.allow_mcp = parseMaybeJsonArray(rec.allow_mcp, 'allow_mcp')
+            return rec
+          })
+        }
+        const rawData = await dispatch(def.rpcMethod, coercedArgs)
         const projected = applyPlatformQueryFilters(rawData, { fields, ids })
         const fitted = fitStructuredToolResult(name, projected)
         return {

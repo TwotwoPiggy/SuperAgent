@@ -1,10 +1,11 @@
 /** Unified CLI for Universal Super Agent: daemon, role-scoped MCP bridge, self-healing Watchdog, BYOM node, doctor, and 4-IDE installer. */
 import { execFileSync, execSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { resolveCustomizations } from '@superagent/core'
+import { aggregateBenchmarkMetrics, resolveCustomizations, type BenchmarkReport } from '@superagent/core'
 import {
   VALID_INSTALL_MCP_ROLES, detectEcosystemBridges, installAllHarnesses,
   type InstallMcpRole, type TargetHarness,
@@ -13,7 +14,7 @@ import {
   SuperAgentRuntime, createAutoRpcDispatcher, startDaemonHttpServer, startStdioMcpServer,
   type McpRoleFilter,
 } from '@superagent/daemon'
-import { ByomNodeClient } from '@superagent/executor'
+import { ByomNodeClient, FileTranscriptStore } from '@superagent/executor'
 import {
   DEFAULT_SEMANTIC_COOLDOWN_SECONDS, WatchdogController, runWatchdogAudit, type WatchdogHealLevel,
 } from '@superagent/watchdog'
@@ -94,6 +95,240 @@ function probeBinary(cmd: string, args: string[] = ['--version']): { available: 
   }
 }
 
+export interface StorageDirAudit {
+  exists: boolean
+  entries: number
+  totalBytes: number
+  staleEntriesOver30d: number
+}
+
+export interface StateStorageAudit {
+  staleDays: number
+  totalBytes: number
+  work: StorageDirAudit
+  transcripts: StorageDirAudit
+  'job-logs': StorageDirAudit
+}
+
+// @biz BIZ-20261208-01 [RULE-03]: doctor 存储体积审计严格保持纯只读统计，绝不自动删除用户 worktree 或日志
+function auditDirectoryReadonly(dirPath: string, cutoffMs: number): StorageDirAudit {
+  if (!existsSync(dirPath)) {
+    return { exists: false, entries: 0, totalBytes: 0, staleEntriesOver30d: 0 }
+  }
+  let entries = 0
+  let totalBytes = 0
+  let staleEntriesOver30d = 0
+  const MAX_ENTRIES = 50_000
+  const MAX_DEPTH = 16
+
+  const walk = (current: string, depth: number): void => {
+    if (depth > MAX_DEPTH || entries >= MAX_ENTRIES) return
+    let items: string[]
+    try {
+      items = readdirSync(current)
+    } catch {
+      return
+    }
+    for (const name of items) {
+      if (entries >= MAX_ENTRIES) break
+      const full = join(current, name)
+      let st: ReturnType<typeof lstatSync>
+      try {
+        st = lstatSync(full)
+      } catch {
+        continue
+      }
+      if (st.isSymbolicLink()) continue
+      if (st.isDirectory()) {
+        walk(full, depth + 1)
+      } else if (st.isFile()) {
+        entries++
+        totalBytes += st.size
+        if (st.mtimeMs < cutoffMs) staleEntriesOver30d++
+      }
+    }
+  }
+
+  walk(dirPath, 0)
+  return { exists: true, entries, totalBytes, staleEntriesOver30d }
+}
+
+export function auditStateStorage(stateDir: string, staleDays = 30): StateStorageAudit {
+  const safeDays = Math.max(1, staleDays)
+  const cutoffMs = Date.now() - safeDays * 24 * 60 * 60 * 1000
+  const work = auditDirectoryReadonly(join(stateDir, 'work'), cutoffMs)
+  const transcripts = auditDirectoryReadonly(join(stateDir, 'transcripts'), cutoffMs)
+  const jobLogs = auditDirectoryReadonly(join(stateDir, 'job-logs'), cutoffMs)
+  return {
+    staleDays: safeDays,
+    totalBytes: work.totalBytes + transcripts.totalBytes + jobLogs.totalBytes,
+    work,
+    transcripts,
+    'job-logs': jobLogs,
+  }
+}
+
+export async function probeMcpStdioHandshake(options: {
+  stateDir: string
+  daemonUrl: string
+  workspaceDir?: string
+  timeoutMs?: number
+}): Promise<{ ok: boolean; toolCount: number; durationMs: number; protocolVersion?: string; error?: string }> {
+  const startedAt = Date.now()
+  const entryPath = cliBinPath()
+  const distIndexPath = resolve(dirname(entryPath), '..', 'dist', 'index.js')
+  if (!existsSync(entryPath) || !existsSync(distIndexPath)) {
+    return {
+      ok: false,
+      toolCount: 0,
+      durationMs: Date.now() - startedAt,
+      error: `CLI entrypoint not built (${distIndexPath})`,
+    }
+  }
+
+  const timeoutMs = Math.max(500, options.timeoutMs ?? 5000)
+  const args = [
+    entryPath,
+    'mcp',
+    '--state-dir',
+    options.stateDir,
+    '--url',
+    options.daemonUrl,
+    ...(options.workspaceDir ? ['--workspace', options.workspaceDir] : []),
+  ]
+
+  return await new Promise(resolveProbe => {
+    let settled = false
+    let protocolVersion: string | undefined
+    let initOk = false
+    let listOk = false
+    let toolCount = 0
+    let stderrBuf = ''
+
+    const child = spawn(process.execPath, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    })
+
+    const rl = createInterface({ input: child.stdout, crlfDelay: Infinity })
+
+    const finish = (result: { ok: boolean; toolCount: number; protocolVersion?: string; error?: string }) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      rl.close()
+      try { child.stdin.end() } catch { /* ignore */ }
+      try { if (!child.killed) child.kill() } catch { /* ignore */ }
+      resolveProbe({
+        ...result,
+        durationMs: Date.now() - startedAt,
+      })
+    }
+
+    const timer = setTimeout(() => {
+      finish({ ok: false, toolCount, protocolVersion, error: `MCP stdio handshake timed out after ${timeoutMs}ms` })
+    }, timeoutMs)
+
+    child.stderr.on('data', chunk => {
+      if (stderrBuf.length < 1024) stderrBuf += String(chunk)
+    })
+
+    child.on('error', err => {
+      finish({ ok: false, toolCount: 0, error: err.message })
+    })
+
+    child.on('exit', code => {
+      if (!settled) {
+        finish({
+          ok: false,
+          toolCount,
+          protocolVersion,
+          error: `MCP process exited early (code=${code ?? 'null'})${stderrBuf ? `: ${stderrBuf.trim()}` : ''}`,
+        })
+      }
+    })
+
+    rl.on('line', line => {
+      const trimmed = line.trim()
+      if (!trimmed) return
+      let msg: { id?: unknown; result?: Record<string, unknown>; error?: { message?: string } }
+      try {
+        msg = JSON.parse(trimmed) as { id?: unknown; result?: Record<string, unknown>; error?: { message?: string } }
+      } catch {
+        return
+      }
+      if (msg.id === 1) {
+        if (msg.error) {
+          finish({ ok: false, toolCount: 0, error: msg.error.message || 'initialize returned error' })
+          return
+        }
+        initOk = true
+        if (typeof msg.result?.protocolVersion === 'string') {
+          protocolVersion = msg.result.protocolVersion
+        }
+      } else if (msg.id === 2) {
+        if (msg.error) {
+          finish({ ok: false, toolCount: 0, protocolVersion, error: msg.error.message || 'tools/list returned error' })
+          return
+        }
+        const tools = msg.result?.tools
+        if (!Array.isArray(tools) || tools.length === 0) {
+          finish({ ok: false, toolCount: 0, protocolVersion, error: 'tools/list returned empty tools array' })
+          return
+        }
+        listOk = true
+        toolCount = tools.length
+      }
+      if (initOk && listOk) {
+        finish({ ok: true, toolCount, ...(protocolVersion ? { protocolVersion } : {}) })
+      }
+    })
+
+    try {
+      child.stdin.write(JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'superagent-doctor', version: '0.1.0' } },
+      }) + '\n')
+      child.stdin.write(JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/list',
+        params: {},
+      }) + '\n')
+    } catch (err) {
+      finish({ ok: false, toolCount: 0, error: err instanceof Error ? err.message : String(err) })
+    }
+  })
+}
+
+export async function runBenchmarkCli(options: {
+  daemonUrl: string
+  stateDir: string
+  recent?: number
+}): Promise<BenchmarkReport> {
+  const recent = Math.min(Math.max(1, Number(options.recent ?? 20) || 20), 200)
+  const baseUrl = options.daemonUrl.replace(/\/+$/, '')
+  try {
+    const res = await fetch(`${baseUrl}/api/benchmark?recent=${recent}`, {
+      headers: { 'x-orchestrator-request': '1' },
+      signal: AbortSignal.timeout(2500),
+    })
+    if (res.ok) {
+      return await res.json() as BenchmarkReport
+    }
+  } catch {
+    // Fall back to offline transcript aggregation when daemon is unreachable
+  }
+  const transcriptsDir = join(options.stateDir, 'transcripts')
+  if (!existsSync(transcriptsDir)) {
+    return aggregateBenchmarkMetrics([])
+  }
+  const store = new FileTranscriptStore(transcriptsDir)
+  return aggregateBenchmarkMetrics(store.listRecent(recent))
+}
+
 export async function runDoctor(options: { daemonUrl: string; stateDir: string; workspaceDirs: string[]; homeDir?: string }) {
   const home = options.homeDir || process.env.USERPROFILE || process.env.HOME || homedir()
   const nodeMajor = Number(process.versions.node.split('.')[0] || 0)
@@ -105,12 +340,21 @@ export async function runDoctor(options: { daemonUrl: string; stateDir: string; 
 
   const binaries = {
     git: probeBinary('git', ['--version']),
+    rg: probeBinary('rg', ['--version']),
     gh: probeBinary('gh', ['--version']),
     'lark-cli': probeBinary('lark-cli', ['--version']),
     dsh: probeBinary('dsh', ['--version']),
   }
   const llmConfigured = !!(process.env.SUPERAGENT_LLM_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY)
-  const daemonReport = await runWatchdogAudit({ serverUrl: options.daemonUrl })
+  const [daemonReport, mcpHandshake] = await Promise.all([
+    runWatchdogAudit({ serverUrl: options.daemonUrl }),
+    probeMcpStdioHandshake({
+      stateDir: options.stateDir,
+      daemonUrl: options.daemonUrl,
+      workspaceDir: options.workspaceDirs[0],
+    }),
+  ])
+  const storageAudit = auditStateStorage(options.stateDir)
 
   const installations = {
     antigravity: existsSync(join(home, '.gemini', 'antigravity', 'skills', 'superagent', 'SKILL.md')),
@@ -127,6 +371,7 @@ export async function runDoctor(options: { daemonUrl: string; stateDir: string; 
           effectivePolicyRules: cust.effectivePolicyRules.length,
           skills: cust.skills.length,
           mcpServers: cust.mcpServers.length,
+          hooks: cust.hooks.length,
           warnings: cust.warnings.length,
         },
       }
@@ -151,6 +396,8 @@ export async function runDoctor(options: { daemonUrl: string; stateDir: string; 
       exitCode: daemonReport.exitCode,
       findingsCount: daemonReport.findings.length,
     },
+    mcpHandshake,
+    storageAudit,
     installations,
   }
 }
@@ -203,6 +450,7 @@ export async function runCli(argv: string[]): Promise<number> {
       '  stop [--state-dir <dir>]',
       '  status [--url http://127.0.0.1:3088]',
       '  panel [--url http://127.0.0.1:3088]',
+      '  benchmark [--url http://127.0.0.1:3088] [--state-dir <dir>] [--recent 20] [--json]',
       '  doctor [--url http://127.0.0.1:3088] [--state-dir <dir>] [--workspace <dir>]...',
       '  mcp [--url http://127.0.0.1:3088] [--state-dir <dir>] [--workspace <dir>] [--role all|router|worker]',
       '  watchdog [--url http://127.0.0.1:3088] [--once] [--interval 120] [--auto-heal off|safe|full] [--auto-restart] [--stalled-minutes 20] [--semantic-cooldown 900]',
@@ -276,6 +524,17 @@ export async function runCli(argv: string[]): Promise<number> {
     const reachable = !report.findings.some(f => f.kind === 'unreachable')
     process.stdout.write(JSON.stringify({ url: `${daemonUrl.replace(/\/+$/, '')}/panel`, reachable, healthy: report.healthy }, null, 2) + '\n')
     return reachable ? 0 : 1
+  }
+
+  if (command === 'benchmark') {
+    const recent = flags.recent ? Number(flags.recent) : 20
+    const report = await runBenchmarkCli({
+      daemonUrl,
+      stateDir,
+      recent: Number.isFinite(recent) ? recent : 20,
+    })
+    process.stdout.write(JSON.stringify(report, null, 2) + '\n')
+    return 0
   }
 
   if (command === 'doctor') {
@@ -445,6 +704,16 @@ export async function runCli(argv: string[]): Promise<number> {
           sourcePath: m.sourcePath,
           ...(m.cachedToolSummaries ? { cachedToolsCount: m.cachedToolSummaries.length } : {}),
         })),
+        hooks: c.hooks.map(h => ({
+          id: h.id,
+          name: h.name,
+          scope: h.scope,
+          format: h.format,
+          events: [...new Set(h.handlers.map(item => item.event))],
+          handlersCount: h.handlers.length,
+          sourcePath: h.sourcePath,
+        })),
+        effectiveCustomizationsConfig: c.effectiveCustomizationsConfig,
         warnings: c.warnings,
       }
     }

@@ -269,3 +269,165 @@ export function safeContainedFile(rootDir: string, relSubpath: string): string {
   }
   return realTarget
 }
+
+function globTokenToRegexSource(pattern: string): string {
+  let out = ''
+  let i = 0
+  while (i < pattern.length) {
+    const ch = pattern[i]!
+    if (ch === '*') {
+      if (pattern[i + 1] === '*') {
+        if (pattern[i + 2] === '/') {
+          out += '(?:.*/)?'
+          i += 3
+          continue
+        }
+        out += '.*'
+        i += 2
+        continue
+      }
+      out += '[^/]*'
+      i++
+      continue
+    }
+    if (ch === '?') {
+      out += '[^/]'
+      i++
+      continue
+    }
+    if (ch === '{') {
+      const close = pattern.indexOf('}', i + 1)
+      if (close > i + 1) {
+        const alts = pattern
+          .slice(i + 1, close)
+          .split(',')
+          .map(s => globTokenToRegexSource(s.trim()))
+          .filter(Boolean)
+        if (alts.length > 0) {
+          out += `(?:${alts.join('|')})`
+          i = close + 1
+          continue
+        }
+      }
+    }
+    if ('\\.^$+()[]|{}'.includes(ch)) {
+      out += `\\${ch}`
+    } else {
+      out += ch
+    }
+    i++
+  }
+  return out
+}
+
+/** Case-insensitive wildcard matcher (`*` and `?`) for customization allowlists/denylists. */
+export function matchesWildcardPattern(value: string, rawPattern: string): boolean {
+  const pattern = rawPattern.trim().toLowerCase()
+  if (!pattern) return false
+  if (pattern === '*') return true
+  const target = value.trim().toLowerCase()
+  let reSrc = '^'
+  for (const ch of pattern) {
+    if (ch === '*') reSrc += '.*'
+    else if (ch === '?') reSrc += '.'
+    else if ('\\.^$+()[]{}|'.includes(ch)) reSrc += `\\${ch}`
+    else reSrc += ch
+  }
+  reSrc += '$'
+  return new RegExp(reSrc, 'i').test(target)
+}
+
+export function matchesAnyWildcard(identifiers: readonly string[], patterns: readonly string[]): boolean {
+  if (!patterns.length || !identifiers.length) return false
+  for (const id of identifiers) {
+    if (!id) continue
+    for (const pat of patterns) {
+      if (matchesWildcardPattern(id, pat)) return true
+    }
+  }
+  return false
+}
+
+export function isCustomizationItemAllowed(opts: {
+  scope: 'global' | 'project'
+  identifiers: readonly string[]
+  disabledPatterns?: readonly string[]
+  allowGlobalPatterns?: readonly string[]
+}): boolean {
+  // @biz BIZ-20261206-01 [RULE-01]: Deny-Wins 优先于白名单；白名单仅约束 global 作用域，绝不误删 project 本地项
+  if (opts.disabledPatterns?.length && matchesAnyWildcard(opts.identifiers, opts.disabledPatterns)) {
+    return false
+  }
+  if (opts.scope === 'global' && opts.allowGlobalPatterns !== undefined) {
+    if (opts.allowGlobalPatterns.length === 0) return false
+    return matchesAnyWildcard(opts.identifiers, opts.allowGlobalPatterns)
+  }
+  return true
+}
+
+function normalizePosixRelPath(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/^\/+/, '')
+    .replace(/#L\d+(?:-L?\d+)?$/i, '')
+    .replace(/:\d+(?::\d+)?$/, '')
+    .replace(/\/+$/, '')
+}
+
+/** Matches candidate relative paths/globs against rule `globs` (supports `**`, `*`, `{a,b}`, basename & directory prefix). */
+export function matchesPathGlobs(candidatePaths: readonly string[], globs: readonly string[]): boolean {
+  if (!candidatePaths.length || !globs.length) return false
+  const cleanCandidates = candidatePaths.map(normalizePosixRelPath).filter(Boolean)
+  if (!cleanCandidates.length) return false
+
+  for (const rawGlob of globs) {
+    const cleanGlob = normalizePosixRelPath(rawGlob)
+    if (!cleanGlob) continue
+    const hasSlash = cleanGlob.includes('/')
+    const re = new RegExp(`^${globTokenToRegexSource(cleanGlob)}$`, 'i')
+    const staticPrefix = cleanGlob.split(/[*?{]/)[0]?.replace(/\/+$/, '') ?? ''
+
+    for (const cand of cleanCandidates) {
+      const target = hasSlash ? cand : basename(cand)
+      if (re.test(target) || (hasSlash && re.test(cand))) return true
+      // Directory focus hint (e.g. `packages/ui`) matches globs scoped under `packages/ui/**`
+      if (hasSlash && staticPrefix && (cand.toLowerCase() === staticPrefix.toLowerCase() || staticPrefix.toLowerCase().startsWith(`${cand.toLowerCase()}/`))) {
+        return true
+      }
+      // Extension/wildcard hint (e.g. `*.tsx`) against glob ending with same suffix
+      if (cand.startsWith('*.') && cleanGlob.toLowerCase().endsWith(cand.slice(1).toLowerCase())) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+const PATH_TOKEN_RE = /(?:^|[\s`"'([<,:])((?:\.?\.?\/)?(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_*.-]+(?:\.[A-Za-z0-9]+)?|[A-Za-z0-9_-]+\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|mdc|yml|yaml|py|go|rs|java|css|scss|html|vue|svelte|sql|sh|ps1))\b/g
+
+/** Deterministically extracts mentioned file/directory paths from mandate title, notes, and trigger text (0-Token). */
+export function extractCandidatePathsFromText(...texts: ReadonlyArray<string | undefined>): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const text of texts) {
+    if (!text) continue
+    PATH_TOKEN_RE.lastIndex = 0
+    let match: RegExpExecArray | null
+    while ((match = PATH_TOKEN_RE.exec(text)) !== null) {
+      const token = match[1] ?? ''
+      if (/^(?:https?:|file:|mailto:)/i.test(token)) continue
+      const norm = normalizePosixRelPath(token)
+      if (!norm || norm === '.' || norm === '..') continue
+      const key = norm.toLowerCase()
+      if (!seen.has(key)) {
+        seen.add(key)
+        out.push(norm)
+        if (out.length >= 64) return out
+      }
+    }
+  }
+  return out
+}
+

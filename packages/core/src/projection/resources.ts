@@ -1,5 +1,8 @@
 /** Paginated Inline & Spill resource reader implementing Chain of Recall and role-scoped access control. */
-import { readResolvedSkillFile, resolveCustomizations, type ResolvedWorkspaceCustomizations } from '../customizations/index.js'
+import {
+  pruneCustomizationsForExecution, readResolvedSkillFile, resolveCustomizations,
+  type ResolvedWorkspaceCustomizations,
+} from '../customizations/index.js'
 import { UserError } from '../domain/errors.js'
 import { latestReport, reached, runningAssignment, threadKey } from '../domain/model.js'
 import type { Ticket, Trigger } from '../domain/model.js'
@@ -295,12 +298,13 @@ export async function readResource(
     const settings = store.settings()
     const ticket = workerTicketId ? store.tickets.get(workerTicketId) : undefined
     const defaultWs = settings.workspaces.find(w => w.default)?.path ?? settings.workspaces[0]?.path
-    return resolveCustomizations({
+    const baseResolved = resolveCustomizations({
       workspaceDir: ticket?.execution?.workspaceDir ?? defaultWs,
       worktreeDir: ticket?.execution?.directory,
       settings,
       promptConfig: prompts.current().config,
     })
+    return ticket?.execution ? pruneCustomizationsForExecution(baseResolved, ticket.execution) : baseResolved
   }
 
   if (resource === 'customizations') {
@@ -308,6 +312,7 @@ export async function readResource(
     return {
       workspace_dir: resolved.workspaceDir ?? null,
       worktree_dir: resolved.worktreeDir ?? null,
+      effective_customizations_config: resolved.effectiveCustomizationsConfig,
       instruction_rules: resolved.instructionRules.map(r => ({
         id: r.id, name: r.name, scope: r.scope, always_apply: r.alwaysApply,
         ...(r.globs ? { globs: r.globs } : {}),
@@ -322,8 +327,31 @@ export async function readResource(
         ...(m.eager ? { eager: true } : {}),
         ...(m.cachedToolSummaries ? { cached_tools_count: m.cachedToolSummaries.length } : {}),
       })),
+      hooks: resolved.hooks.map(h => ({
+        id: h.id, name: h.name, scope: h.scope, format: h.format,
+        events: [...new Set(h.handlers.map(item => item.event))],
+        handlers_count: h.handlers.length,
+        source_path: h.sourcePath,
+      })),
       warnings: resolved.warnings,
     }
+  }
+  if (resource === 'hooks') {
+    const resolved = resolveScopeCustomizations()
+    return paginateList(offset, limit, (o, c) =>
+      resolved.hooks.slice(o, c + o).map(h => ({
+        id: h.id,
+        name: h.name,
+        scope: h.scope,
+        format: h.format,
+        source_path: h.sourcePath,
+        handlers: h.handlers.map(item => ({
+          event: item.event,
+          ...(item.matcher ? { matcher: item.matcher } : {}),
+          command: item.command,
+          timeout_seconds: item.timeoutSeconds,
+        })),
+      })))
   }
   if (resource === 'skills') {
     const resolved = resolveScopeCustomizations()

@@ -87,6 +87,21 @@ export const SUPERAGENT_MCP_TOOLS: readonly McpToolDefinition[] = [
               harness: { type: 'string', enum: ['antigravity', 'copilot', 'qoder', 'dsh', 'headless', 'byom'] },
               node_id: { type: 'string', description: 'Optional target BYOM edge node ID when runner_mode is remote-byom' },
               workspace: { type: 'string', description: 'Optional target project workspace path or registered ID' },
+              focus_paths: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Optional relative paths or globs to pre-expand matching conditional instruction rules',
+              },
+              allow_skills: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Optional skill names/wildcards to expose to this Worker (pass [] to expose none and omit activate_skill tool)',
+              },
+              allow_mcp: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Optional external MCP server names/wildcards to expose to this Worker (pass [] to expose none and omit mcp_* tools)',
+              },
             },
             required: ['kind', 'trigger_id'],
           },
@@ -385,6 +400,19 @@ export const SUPERAGENT_MCP_TOOLS: readonly McpToolDefinition[] = [
       properties: {
         auto_heal: { type: 'string', enum: ['off', 'safe', 'full'], default: 'off' },
         stalled_minutes: { type: 'number' },
+      },
+    },
+  },
+  {
+    name: 'superagent_benchmark',
+    role: 'router',
+    tier: 'ops',
+    rpcMethod: 'benchmark',
+    description: 'Aggregate recent ticket transcripts into token-cost, prompt-cache hit rate, and batch-packing benchmark metrics.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        recent: { type: 'number', description: 'Number of recent ticket transcripts to aggregate (default 20, max 200)' },
       },
     },
   },

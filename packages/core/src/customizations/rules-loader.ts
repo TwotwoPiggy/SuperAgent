@@ -2,7 +2,7 @@
 import { basename, extname, join } from 'node:path'
 import { PolicyConfigSchema, RuleSchema, type Rule, type Settings } from '../policy/policy.js'
 import {
-  candidateProjectRoots, collectMarkdownFiles, normalizeSlug, parseFrontmatter,
+  candidateProjectRoots, collectMarkdownFiles, isCustomizationItemAllowed, normalizeSlug, parseFrontmatter,
   readJsonSafe, readTextSafe,
 } from './shared.js'
 import type { CustomizationRole, CustomizationScope, ResolvedRuleFile } from './types.js'
@@ -97,8 +97,9 @@ export function loadInstructionRules(params: {
   worktreeDir?: string
   ecosystemCompat: boolean
   disabledRules?: readonly string[]
+  allowGlobalRules?: readonly string[]
 }): ResolvedRuleFile[] {
-  const { homeDir, workspaceDir, worktreeDir, ecosystemCompat, disabledRules = [] } = params
+  const { homeDir, workspaceDir, worktreeDir, ecosystemCompat, disabledRules = [], allowGlobalRules } = params
   const rules = new Map<string, ResolvedRuleFile>()
 
   // 1. Global layer (low -> high precedence)
@@ -181,8 +182,14 @@ export function loadInstructionRules(params: {
     })
   }
 
-  const disabled = new Set(disabledRules.map(item => item.trim().toLowerCase()).filter(Boolean))
-  return [...rules.values()].filter(rule => !disabled.has(rule.id.toLowerCase()) && !disabled.has(rule.name.toLowerCase()))
+  return [...rules.values()].filter(rule =>
+    isCustomizationItemAllowed({
+      scope: rule.scope,
+      identifiers: [rule.id, rule.name],
+      disabledPatterns: disabledRules,
+      allowGlobalPatterns: allowGlobalRules,
+    }),
+  )
 }
 
 export function loadEffectivePolicyRules(params: {
@@ -206,6 +213,9 @@ export function loadEffectivePolicyRules(params: {
         : undefined
 
     if (!rawList) {
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'customizations' in parsed && !('rules' in parsed)) {
+        continue
+      }
       params.warnings?.push(`Ignored invalid project policy at ${policyPath}: expected array or { rules: [...] }`)
       continue
     }

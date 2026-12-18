@@ -187,7 +187,7 @@ describe('End-to-End Cross-Harness Super Agent Integration', () => {
     } finally {
       await http.close()
       await runtime.stop()
-      rmSync(dir, { recursive: true, force: true })
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     }
   })
 
@@ -233,7 +233,7 @@ describe('End-to-End Cross-Harness Super Agent Integration', () => {
       const instr = readFileSync(join(ws, '.github', 'copilot-instructions.md'), 'utf8')
       expect(instr.match(/<!-- superagent:start -->/g)?.length).toBe(1)
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     }
   })
 })

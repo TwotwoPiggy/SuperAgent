@@ -1,6 +1,6 @@
 # Universal Super Agent (`universal-superagent`)
 
-基于 DeepSeek Harness 论文[《Super-agent 设计探索：迈向更自主的 Agent 系统》](file:///D:/Computers/AIDevelop/Agents/SuperAgent/Super-agent%20设计探索：迈向更自主的%20Agent%20系统.md) 与开源原型 [dsh-superagent-prototype](file:///D:/Computers/AIDevelop/Agents/SuperAgent/dsh-superagent-prototype) 构建的**跨平台（Windows / POSIX）、跨宿主（Antigravity / DSH / Qoder / VS Code Copilot）**自主研发智能体系统。
+基于 DeepSeek Harness 论文[《Super-agent 设计探索：迈向更自主的 Agent 系统》](./docs/references/Super-agent%20设计探索：迈向更自主的%20Agent%20系统.md) 与开源原型 [dsh-superagent-prototype](./docs/references/dsh-superagent-prototype) 构建的**跨平台（Windows / POSIX）、跨宿主（Antigravity / DSH / Qoder / VS Code Copilot）**自主研发智能体系统。
 
 > 🤖 **让 AI Agent 帮你一键安装并配置**：直接在当前仓库对你的编码助手（Antigravity / Copilot / Qoder / DSH）说：  
 > **“请阅读 [SETUP.md](./SETUP.md)，一步步帮我完成 Universal Super Agent 的安装与配置。”**  

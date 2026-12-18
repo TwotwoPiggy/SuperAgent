@@ -209,6 +209,9 @@ export interface Execution {
   assignment: string
   workspaceDir?: string
   preferredRunner?: AssignmentRunner
+  focusPaths?: string[]
+  allowSkills?: string[]
+  allowMcpServers?: string[]
 }
 
 export const liveTicket = (ticket: Pick<Ticket, 'ended'>): boolean => !ticket.ended

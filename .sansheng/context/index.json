@@ -1,0 +1,1741 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-09T12:44:04.354Z",
+  "stats": {
+    "totalBiz": 2,
+    "activeBiz": 2,
+    "supersededBiz": 0,
+    "totalAnchors": 26,
+    "bizAnchors": 26,
+    "whyAnchors": 0,
+    "orphanAnchors": 6,
+    "linkedFiles": 62
+  },
+  "byBiz": {
+    "BIZ-20261206-01": {
+      "id": "BIZ-20261206-01",
+      "title": "Worker 跨端 Hooks 双层同步与上下文防膨胀增强",
+      "status": "active",
+      "summaryLine": "打通跨 Harness (Antigravity/Claude/Copilot/Qoder) User+Project 双层 Hooks 与全局白名单隔离，解决全局工具过多与 Hook 输出导致的 Worker 上...",
+      "createdAt": "2026-12-06",
+      "updatedAt": "2026-12-09",
+      "externalRef": "",
+      "relPath": ".sansheng/context/BIZ-20261206-01-Worker-跨端-Hooks-双层同步与上下文防膨胀增强.md",
+      "reqs": [],
+      "rules": [],
+      "supersedes": [],
+      "supersededBy": [],
+      "relatedBiz": [],
+      "files": [
+        "packages/core/src/customizations/index.ts",
+        "packages/core/src/projection/result-fitter.ts",
+        "packages/executor/src/hook-runner.ts",
+        "packages/executor/src/runners/openai-compat.ts",
+        "packages/adapter-dsh/tsconfig.tsbuildinfo",
+        "packages/adapters-ide/tsconfig.tsbuildinfo",
+        "packages/cli/src/index.ts",
+        "packages/cli/tsconfig.tsbuildinfo",
+        "packages/core/src/customizations/mcp-loader.ts",
+        "packages/core/src/customizations/rules-loader.ts",
+        "packages/core/src/customizations/shared.ts",
+        "packages/core/src/customizations/skills-loader.ts",
+        "packages/core/src/customizations/types.ts",
+        "packages/core/src/domain/model.ts",
+        "packages/core/src/domain/ports.ts",
+        "packages/core/src/policy/policy.ts",
+        "packages/core/src/projection/resources.ts",
+        "packages/core/tests/customizations.spec.ts",
+        "packages/core/tsconfig.tsbuildinfo",
+        "packages/daemon/src/mcp/tools.ts",
+        "packages/daemon/src/runtime.ts",
+        "packages/daemon/tsconfig.tsbuildinfo",
+        "packages/executor/src/hybrid-executor.ts",
+        "packages/executor/src/index.ts",
+        "packages/executor/src/worktree.ts",
+        "packages/executor/tsconfig.tsbuildinfo",
+        "packages/panel/src/client-script.ts",
+        "packages/panel/tsconfig.tsbuildinfo",
+        "packages/sources/tsconfig.tsbuildinfo",
+        "packages/watchdog/tsconfig.tsbuildinfo",
+        "tests/integration/customizations-e2e.spec.ts",
+        "vitest.config.ts",
+        "packages/core/src/customizations/hooks-loader.ts",
+        "packages/executor/tests/hooks-pruning.spec.ts",
+        "packages/adapters-ide/src/templates.ts",
+        "packages/core/src/evolution/rsi.ts",
+        "packages/core/src/index.ts",
+        "packages/core/src/infra/bridges.ts",
+        "packages/core/src/projection/index.ts",
+        "packages/core/src/projection/prompts.ts",
+        "packages/daemon/src/http.ts",
+        "packages/daemon/src/mcp/server.ts",
+        "packages/executor/src/async-jobs.ts",
+        "packages/executor/src/byom.ts",
+        "packages/executor/src/runners/types.ts",
+        "packages/executor/src/stage-coordinator.ts",
+        "tests/integration/attention-push.spec.ts",
+        "tests/integration/e2e.spec.ts",
+        "packages/core/src/infra/arg-validation.ts",
+        "packages/core/src/infra/output-filter.ts",
+        "packages/core/src/projection/benchmark.ts",
+        "packages/core/tests/fast-optimizations.spec.ts",
+        "packages/executor/src/fast-tools/",
+        "packages/executor/tests/fast-tools.spec.ts",
+        "tests/integration/benchmark-doctor.spec.ts"
+      ],
+      "symbols": [
+        "loadHooks",
+        "pruneCustomizationsForExecution",
+        "isCustomizationItemAllowed",
+        "redact",
+        "run",
+        "parsedCallArgs"
+      ],
+      "commits": [
+        "0c36c97"
+      ],
+      "yongleSynced": false,
+      "anchorCount": 9
+    },
+    "BIZ-20261208-01": {
+      "id": "BIZ-20261208-01",
+      "title": "借鉴 agy-fast 的全栈执行效率与上下文降本升级",
+      "status": "active",
+      "summaryLine": "参考 `agy-fast` 工程实践，解决 Worker 多轮串行细粒度工具调用、冷启动盲目执行 `ls`/`git status`、终端 ANSI/进度条刷屏撑爆上下文、外部 MCP 工具乱序破坏 Prompt ...",
+      "createdAt": "2026-12-08",
+      "updatedAt": "2026-12-09",
+      "externalRef": "conversation://962743a6-f285-4ed0-a26f-e11e47e02c4a",
+      "relPath": ".sansheng/context/BIZ-20261208-01-借鉴-agy-fast-的全栈执行效率与上下文降本升级.md",
+      "reqs": [
+        "REQ-01",
+        "REQ-02",
+        "REQ-03",
+        "REQ-04",
+        "REQ-05",
+        "REQ-06"
+      ],
+      "rules": [
+        "RULE-01",
+        "RULE-02",
+        "RULE-03",
+        "RULE-04"
+      ],
+      "supersedes": [],
+      "supersededBy": [],
+      "relatedBiz": [
+        "BIZ-20261206-01"
+      ],
+      "files": [
+        "packages/core/src/infra/output-filter.ts",
+        "packages/core/src/infra/arg-validation.ts",
+        "packages/core/src/projection/benchmark.ts",
+        "packages/core/src/policy/policy.ts",
+        "packages/core/src/infra/bridges.ts",
+        "packages/core/src/evolution/rsi.ts",
+        "packages/core/src/projection/prompts.ts",
+        "packages/executor/src/fast-tools/snapshot.ts",
+        "packages/executor/src/fast-tools/batch-search.ts",
+        "packages/executor/src/fast-tools/quick-outline.ts",
+        "packages/executor/src/fast-tools/apply-edits.ts",
+        "packages/executor/src/fast-tools/run-checks.ts",
+        "packages/executor/src/byom.ts",
+        "packages/executor/src/runners/openai-compat.ts",
+        "packages/executor/src/hybrid-executor.ts",
+        "packages/daemon/src/mcp/server.ts",
+        "packages/daemon/src/runtime.ts",
+        "packages/daemon/src/http.ts",
+        "packages/adapters-ide/src/templates.ts",
+        "packages/panel/src/client-script.ts",
+        "packages/cli/src/index.ts",
+        "packages/adapter-dsh/tsconfig.tsbuildinfo",
+        "packages/adapters-ide/tsconfig.tsbuildinfo",
+        "packages/cli/tsconfig.tsbuildinfo",
+        "packages/core/src/customizations/index.ts",
+        "packages/core/src/customizations/mcp-loader.ts",
+        "packages/core/src/customizations/rules-loader.ts",
+        "packages/core/src/customizations/shared.ts",
+        "packages/core/src/customizations/skills-loader.ts",
+        "packages/core/src/customizations/types.ts",
+        "packages/core/src/domain/model.ts",
+        "packages/core/src/domain/ports.ts",
+        "packages/core/src/index.ts",
+        "packages/core/src/projection/index.ts",
+        "packages/core/src/projection/resources.ts",
+        "packages/core/src/projection/result-fitter.ts",
+        "packages/core/tests/customizations.spec.ts",
+        "packages/core/tsconfig.tsbuildinfo",
+        "packages/daemon/src/mcp/tools.ts",
+        "packages/daemon/tsconfig.tsbuildinfo",
+        "packages/executor/src/async-jobs.ts",
+        "packages/executor/src/index.ts",
+        "packages/executor/src/runners/types.ts",
+        "packages/executor/src/stage-coordinator.ts",
+        "packages/executor/src/worktree.ts",
+        "packages/executor/tsconfig.tsbuildinfo",
+        "packages/panel/tsconfig.tsbuildinfo",
+        "packages/sources/tsconfig.tsbuildinfo",
+        "packages/watchdog/tsconfig.tsbuildinfo",
+        "tests/integration/attention-push.spec.ts",
+        "tests/integration/customizations-e2e.spec.ts",
+        "tests/integration/e2e.spec.ts",
+        "vitest.config.ts",
+        "packages/core/src/customizations/hooks-loader.ts",
+        "packages/core/tests/fast-optimizations.spec.ts",
+        "packages/executor/src/fast-tools/",
+        "packages/executor/src/hook-runner.ts",
+        "packages/executor/tests/fast-tools.spec.ts",
+        "packages/executor/tests/hooks-pruning.spec.ts",
+        "tests/integration/benchmark-doctor.spec.ts"
+      ],
+      "symbols": [
+        "StateStorageAudit",
+        "asNonNegNum",
+        "computeWaterFillBudgets",
+        "sliceUtf8Bytes",
+        "toFiniteNonNeg",
+        "batchSearch",
+        "executeApplyEdits",
+        "tokenizeCommandArgs",
+        "sanitizeTranscriptEntry"
+      ],
+      "commits": [
+        "0c36c97"
+      ],
+      "yongleSynced": true,
+      "anchorCount": 11
+    }
+  },
+  "byFile": {
+    "packages/core/src/customizations/index.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/customizations/index.ts",
+          "line": 311,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-03",
+          "reason": "仅在显式传入 allowSkills/allowMcpServers 时裁剪，不做黑盒关键词盲删",
+          "symbol": "pruneCustomizationsForExecution"
+        }
+      ]
+    },
+    "packages/core/src/projection/result-fitter.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/hook-runner.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/hook-runner.ts",
+          "line": 183,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-02",
+          "reason": "Hook 子进程统一剥离宿主敏感凭据并执行超时进程树强杀",
+          "symbol": "redact"
+        },
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/hook-runner.ts",
+          "line": 438,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-02",
+          "reason": "PostToolUse 退出码 0 且无显式覆盖/阻断指令时保持 0 Token 静默",
+          "symbol": ""
+        },
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/hook-runner.ts",
+          "line": 475,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-04",
+          "reason": "Stop Hook 单轮连续续跑次数硬上限熔断，杜绝死循环消耗 Token",
+          "symbol": ""
+        }
+      ]
+    },
+    "packages/executor/src/runners/openai-compat.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/openai-compat.ts",
+          "line": 478,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-03",
+          "reason": "按工单派单范围确定性裁剪 Skills/MCP，归零时同步卸载对应元工具 Schema",
+          "symbol": "run"
+        },
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/openai-compat.ts",
+          "line": 499,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-04",
+          "reason": "纯本地 FTS 毫秒级单次去重提示，同一 Ticket 同条目绝不重复注入",
+          "symbol": "run"
+        },
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/openai-compat.ts",
+          "line": 540,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-01",
+          "reason": "只读阶段与只读发言人回合双重剥离并拦截 apply_edits",
+          "symbol": ""
+        },
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/openai-compat.ts",
+          "line": 569,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "外部 MCP Eager 工具按 (server, tool) 字典序固定排列，防止乱序破坏 Prompt Cache 前缀",
+          "symbol": ""
+        },
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/openai-compat.ts",
+          "line": 693,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-04",
+          "reason": "Hook overwrite 改写后的参数仍必须经过 execTool 内的只读门禁与 ExternalWriteGuardrail",
+          "symbol": "parsedCallArgs"
+        }
+      ]
+    },
+    "packages/adapter-dsh/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/adapters-ide/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/cli/src/index.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/cli/src/index.ts",
+          "line": 113,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "doctor 存储体积审计严格保持纯只读统计，绝不自动删除用户 worktree 或日志",
+          "symbol": "StateStorageAudit"
+        }
+      ]
+    },
+    "packages/cli/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/customizations/mcp-loader.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/customizations/rules-loader.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/customizations/shared.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/customizations/shared.ts",
+          "line": 357,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-01",
+          "reason": "Deny-Wins 优先于白名单；白名单仅约束 global 作用域，绝不误删 project 本地项",
+          "symbol": "isCustomizationItemAllowed"
+        }
+      ]
+    },
+    "packages/core/src/customizations/skills-loader.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/customizations/types.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/domain/model.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/domain/ports.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/policy/policy.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/policy/policy.ts",
+          "line": 185,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-01",
+          "reason": "undefined 默认全量继承向后兼容，显式 [] 表示屏蔽全部全局项",
+          "symbol": ""
+        }
+      ]
+    },
+    "packages/core/src/projection/resources.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/tests/customizations.spec.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/daemon/src/mcp/tools.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/daemon/src/runtime.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/daemon/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/hybrid-executor.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/index.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/worktree.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/panel/src/client-script.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/panel/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/sources/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/watchdog/tsconfig.tsbuildinfo": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "tests/integration/customizations-e2e.spec.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "vitest.config.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/customizations/hooks-loader.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/customizations/hooks-loader.ts",
+          "line": 260,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-02",
+          "reason": "宿主全局 IDE Hooks (如 ask-question-guard / yongle-autonomous) 仅在显式开启或被 allowGlobalHooks 点名时继承，防后台 Worker 误触发交互脚本",
+          "symbol": "loadHooks"
+        }
+      ]
+    },
+    "packages/executor/tests/hooks-pruning.spec.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/adapters-ide/src/templates.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/evolution/rsi.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/evolution/rsi.ts",
+          "line": 333,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "旧版 SQLite 金丝雀记录缺省成本字段自动补 0，保持 100% 向后兼容",
+          "symbol": "asNonNegNum"
+        }
+      ]
+    },
+    "packages/core/src/index.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/infra/bridges.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/infra/bridges.ts",
+          "line": 261,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-01",
+          "reason": "全路径探测永乐大典(环境变量/三级库/MCP/多宿主Skills)，解绑单一 Antigravity 目录依赖",
+          "symbol": "detectEcosystemBridges"
+        }
+      ]
+    },
+    "packages/core/src/projection/index.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/projection/prompts.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/daemon/src/http.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/daemon/src/mcp/server.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/async-jobs.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/byom.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/byom.ts",
+          "line": 498,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "旧版 BYOM 边缘节点未实现批处理 op 时自动降级，保持跨版本协议兼容",
+          "symbol": "batchSearch"
+        }
+      ]
+    },
+    "packages/executor/src/runners/types.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/types.ts",
+          "line": 326,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "保留数值型 Token 遥测计数器，避免被核心脱敏正则误判为密钥字符串",
+          "symbol": "sanitizeTranscriptEntry"
+        }
+      ]
+    },
+    "packages/executor/src/stage-coordinator.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/stage-coordinator.ts",
+          "line": 29,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-02",
+          "reason": ".planning/yongle/ 为永乐大典知识库索引与草稿目录，不计入工单业务代码 Diff",
+          "symbol": "isInternalIgnoredDiffPath"
+        }
+      ]
+    },
+    "tests/integration/attention-push.spec.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "tests/integration/e2e.spec.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/infra/arg-validation.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/core/src/infra/output-filter.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/infra/output-filter.ts",
+          "line": 187,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-02",
+          "reason": "按 UTF-8 码点首字节与续字节边界裁剪，杜绝切碎中文或 Emoji 产生 U+FFFD",
+          "symbol": "computeWaterFillBudgets"
+        },
+        {
+          "kind": "biz",
+          "file": "packages/core/src/infra/output-filter.ts",
+          "line": 208,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-02",
+          "reason": "按 UTF-8 码点首字节与续字节边界裁剪，杜绝切碎中文或 Emoji 产生 U+FFFD",
+          "symbol": "sliceUtf8Bytes"
+        }
+      ]
+    },
+    "packages/core/src/projection/benchmark.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/projection/benchmark.ts",
+          "line": 63,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "同时兼容 OpenAI prompt_tokens_details.cached_tokens 与 DeepSeek prompt_cache_hit_tokens",
+          "symbol": "toFiniteNonNeg"
+        }
+      ]
+    },
+    "packages/core/tests/fast-optimizations.spec.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/fast-tools/": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/tests/fast-tools.spec.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "tests/integration/benchmark-doctor.spec.ts": {
+      "bizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261206-01",
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/fast-tools/snapshot.ts": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/fast-tools/batch-search.ts": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/fast-tools/batch-search.ts",
+          "line": 156,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-01",
+          "reason": "batch_search git 模式严格限制只读子命令白名单并拦截外部命令/写文件参数",
+          "symbol": "tokenizeCommandArgs"
+        }
+      ]
+    },
+    "packages/executor/src/fast-tools/quick-outline.ts": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/executor/src/fast-tools/apply-edits.ts": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/fast-tools/apply-edits.ts",
+          "line": 422,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-01",
+          "reason": "严禁通过 apply_edits 篡改 .git 内部钩子或配置元数据",
+          "symbol": "executeApplyEdits"
+        }
+      ]
+    },
+    "packages/executor/src/fast-tools/run-checks.ts": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "activeBizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": []
+    },
+    "packages/daemon/src/yongle-bridge.ts": {
+      "bizIds": [],
+      "activeBizIds": [],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/daemon/src/yongle-bridge.ts",
+          "line": 453,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-03",
+          "reason": "仅对 ready 且经历 gate rework 或失败命令恢复的工单生成 .draft.md；dropped 与零曲折工单严禁蒸馏",
+          "symbol": ""
+        }
+      ]
+    },
+    "packages/executor/src/zhifangsi-gate.ts": {
+      "bizIds": [],
+      "activeBizIds": [],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/zhifangsi-gate.ts",
+          "line": 58,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-03",
+          "reason": "CLI --json 非零退出码在 check 违规时属正常返回，仍须提取 stdout JSON；超时或缺失一律 Fail-Open",
+          "symbol": "normalizeRel"
+        },
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/zhifangsi-gate.ts",
+          "line": 131,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-03",
+          "reason": "仅当目标仓库已接入职方司（存在 wikiDir / CODEBASE_MAP.md / storageMode）时执行子进程预门禁，避免未建档仓库空跑耗时",
+          "symbol": "runZhifangsiPreGate"
+        }
+      ]
+    }
+  },
+  "bySymbol": {
+    "StateStorageAudit": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/cli/src/index.ts",
+          "line": 113,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "doctor 存储体积审计严格保持纯只读统计，绝不自动删除用户 worktree 或日志",
+          "symbol": "StateStorageAudit"
+        }
+      ]
+    },
+    "loadHooks": {
+      "bizIds": [
+        "BIZ-20261206-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/customizations/hooks-loader.ts",
+          "line": 260,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-02",
+          "reason": "宿主全局 IDE Hooks (如 ask-question-guard / yongle-autonomous) 仅在显式开启或被 allowGlobalHooks 点名时继承，防后台 Worker 误触发交互脚本",
+          "symbol": "loadHooks"
+        }
+      ]
+    },
+    "pruneCustomizationsForExecution": {
+      "bizIds": [
+        "BIZ-20261206-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/customizations/index.ts",
+          "line": 311,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-03",
+          "reason": "仅在显式传入 allowSkills/allowMcpServers 时裁剪，不做黑盒关键词盲删",
+          "symbol": "pruneCustomizationsForExecution"
+        }
+      ]
+    },
+    "isCustomizationItemAllowed": {
+      "bizIds": [
+        "BIZ-20261206-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/customizations/shared.ts",
+          "line": 357,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-01",
+          "reason": "Deny-Wins 优先于白名单；白名单仅约束 global 作用域，绝不误删 project 本地项",
+          "symbol": "isCustomizationItemAllowed"
+        }
+      ]
+    },
+    "asNonNegNum": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/evolution/rsi.ts",
+          "line": 333,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "旧版 SQLite 金丝雀记录缺省成本字段自动补 0，保持 100% 向后兼容",
+          "symbol": "asNonNegNum"
+        }
+      ]
+    },
+    "detectEcosystemBridges": {
+      "bizIds": [],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/infra/bridges.ts",
+          "line": 261,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-01",
+          "reason": "全路径探测永乐大典(环境变量/三级库/MCP/多宿主Skills)，解绑单一 Antigravity 目录依赖",
+          "symbol": "detectEcosystemBridges"
+        }
+      ]
+    },
+    "computeWaterFillBudgets": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/infra/output-filter.ts",
+          "line": 187,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-02",
+          "reason": "按 UTF-8 码点首字节与续字节边界裁剪，杜绝切碎中文或 Emoji 产生 U+FFFD",
+          "symbol": "computeWaterFillBudgets"
+        }
+      ]
+    },
+    "sliceUtf8Bytes": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/infra/output-filter.ts",
+          "line": 208,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-02",
+          "reason": "按 UTF-8 码点首字节与续字节边界裁剪，杜绝切碎中文或 Emoji 产生 U+FFFD",
+          "symbol": "sliceUtf8Bytes"
+        }
+      ]
+    },
+    "toFiniteNonNeg": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/core/src/projection/benchmark.ts",
+          "line": 63,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "同时兼容 OpenAI prompt_tokens_details.cached_tokens 与 DeepSeek prompt_cache_hit_tokens",
+          "symbol": "toFiniteNonNeg"
+        }
+      ]
+    },
+    "batchSearch": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/byom.ts",
+          "line": 498,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "旧版 BYOM 边缘节点未实现批处理 op 时自动降级，保持跨版本协议兼容",
+          "symbol": "batchSearch"
+        }
+      ]
+    },
+    "executeApplyEdits": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/fast-tools/apply-edits.ts",
+          "line": 422,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-01",
+          "reason": "严禁通过 apply_edits 篡改 .git 内部钩子或配置元数据",
+          "symbol": "executeApplyEdits"
+        }
+      ]
+    },
+    "tokenizeCommandArgs": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/fast-tools/batch-search.ts",
+          "line": 156,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-01",
+          "reason": "batch_search git 模式严格限制只读子命令白名单并拦截外部命令/写文件参数",
+          "symbol": "tokenizeCommandArgs"
+        }
+      ]
+    },
+    "redact": {
+      "bizIds": [
+        "BIZ-20261206-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/hook-runner.ts",
+          "line": 183,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-02",
+          "reason": "Hook 子进程统一剥离宿主敏感凭据并执行超时进程树强杀",
+          "symbol": "redact"
+        }
+      ]
+    },
+    "run": {
+      "bizIds": [
+        "BIZ-20261206-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/openai-compat.ts",
+          "line": 478,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-03",
+          "reason": "按工单派单范围确定性裁剪 Skills/MCP，归零时同步卸载对应元工具 Schema",
+          "symbol": "run"
+        },
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/openai-compat.ts",
+          "line": 499,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-04",
+          "reason": "纯本地 FTS 毫秒级单次去重提示，同一 Ticket 同条目绝不重复注入",
+          "symbol": "run"
+        }
+      ]
+    },
+    "parsedCallArgs": {
+      "bizIds": [
+        "BIZ-20261206-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/openai-compat.ts",
+          "line": 693,
+          "bizId": "BIZ-20261206-01",
+          "ruleRef": "RULE-04",
+          "reason": "Hook overwrite 改写后的参数仍必须经过 execTool 内的只读门禁与 ExternalWriteGuardrail",
+          "symbol": "parsedCallArgs"
+        }
+      ]
+    },
+    "sanitizeTranscriptEntry": {
+      "bizIds": [
+        "BIZ-20261208-01"
+      ],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/runners/types.ts",
+          "line": 326,
+          "bizId": "BIZ-20261208-01",
+          "ruleRef": "RULE-03",
+          "reason": "保留数值型 Token 遥测计数器，避免被核心脱敏正则误判为密钥字符串",
+          "symbol": "sanitizeTranscriptEntry"
+        }
+      ]
+    },
+    "isInternalIgnoredDiffPath": {
+      "bizIds": [],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/stage-coordinator.ts",
+          "line": 29,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-02",
+          "reason": ".planning/yongle/ 为永乐大典知识库索引与草稿目录，不计入工单业务代码 Diff",
+          "symbol": "isInternalIgnoredDiffPath"
+        }
+      ]
+    },
+    "normalizeRel": {
+      "bizIds": [],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/zhifangsi-gate.ts",
+          "line": 58,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-03",
+          "reason": "CLI --json 非零退出码在 check 违规时属正常返回，仍须提取 stdout JSON；超时或缺失一律 Fail-Open",
+          "symbol": "normalizeRel"
+        }
+      ]
+    },
+    "runZhifangsiPreGate": {
+      "bizIds": [],
+      "anchors": [
+        {
+          "kind": "biz",
+          "file": "packages/executor/src/zhifangsi-gate.ts",
+          "line": 131,
+          "bizId": "BIZ-20261205-01",
+          "ruleRef": "RULE-03",
+          "reason": "仅当目标仓库已接入职方司（存在 wikiDir / CODEBASE_MAP.md / storageMode）时执行子进程预门禁，避免未建档仓库空跑耗时",
+          "symbol": "runZhifangsiPreGate"
+        }
+      ]
+    }
+  },
+  "byReq": {
+    "REQ-01": [
+      "BIZ-20261208-01"
+    ],
+    "REQ-02": [
+      "BIZ-20261208-01"
+    ],
+    "REQ-03": [
+      "BIZ-20261208-01"
+    ],
+    "REQ-04": [
+      "BIZ-20261208-01"
+    ],
+    "REQ-05": [
+      "BIZ-20261208-01"
+    ],
+    "REQ-06": [
+      "BIZ-20261208-01"
+    ]
+  },
+  "anchors": [
+    {
+      "kind": "biz",
+      "file": "packages/cli/src/index.ts",
+      "line": 113,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-03",
+      "reason": "doctor 存储体积审计严格保持纯只读统计，绝不自动删除用户 worktree 或日志",
+      "symbol": "StateStorageAudit"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/customizations/hooks-loader.ts",
+      "line": 260,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-02",
+      "reason": "宿主全局 IDE Hooks (如 ask-question-guard / yongle-autonomous) 仅在显式开启或被 allowGlobalHooks 点名时继承，防后台 Worker 误触发交互脚本",
+      "symbol": "loadHooks"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/customizations/index.ts",
+      "line": 311,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-03",
+      "reason": "仅在显式传入 allowSkills/allowMcpServers 时裁剪，不做黑盒关键词盲删",
+      "symbol": "pruneCustomizationsForExecution"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/customizations/shared.ts",
+      "line": 357,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-01",
+      "reason": "Deny-Wins 优先于白名单；白名单仅约束 global 作用域，绝不误删 project 本地项",
+      "symbol": "isCustomizationItemAllowed"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/evolution/rsi.ts",
+      "line": 333,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-03",
+      "reason": "旧版 SQLite 金丝雀记录缺省成本字段自动补 0，保持 100% 向后兼容",
+      "symbol": "asNonNegNum"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/infra/bridges.ts",
+      "line": 261,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-01",
+      "reason": "全路径探测永乐大典(环境变量/三级库/MCP/多宿主Skills)，解绑单一 Antigravity 目录依赖",
+      "symbol": "detectEcosystemBridges"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/infra/output-filter.ts",
+      "line": 187,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-02",
+      "reason": "按 UTF-8 码点首字节与续字节边界裁剪，杜绝切碎中文或 Emoji 产生 U+FFFD",
+      "symbol": "computeWaterFillBudgets"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/infra/output-filter.ts",
+      "line": 208,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-02",
+      "reason": "按 UTF-8 码点首字节与续字节边界裁剪，杜绝切碎中文或 Emoji 产生 U+FFFD",
+      "symbol": "sliceUtf8Bytes"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/policy/policy.ts",
+      "line": 185,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-01",
+      "reason": "undefined 默认全量继承向后兼容，显式 [] 表示屏蔽全部全局项",
+      "symbol": ""
+    },
+    {
+      "kind": "biz",
+      "file": "packages/core/src/projection/benchmark.ts",
+      "line": 63,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-03",
+      "reason": "同时兼容 OpenAI prompt_tokens_details.cached_tokens 与 DeepSeek prompt_cache_hit_tokens",
+      "symbol": "toFiniteNonNeg"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/daemon/src/yongle-bridge.ts",
+      "line": 453,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-03",
+      "reason": "仅对 ready 且经历 gate rework 或失败命令恢复的工单生成 .draft.md；dropped 与零曲折工单严禁蒸馏",
+      "symbol": ""
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/byom.ts",
+      "line": 498,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-03",
+      "reason": "旧版 BYOM 边缘节点未实现批处理 op 时自动降级，保持跨版本协议兼容",
+      "symbol": "batchSearch"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/fast-tools/apply-edits.ts",
+      "line": 422,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-01",
+      "reason": "严禁通过 apply_edits 篡改 .git 内部钩子或配置元数据",
+      "symbol": "executeApplyEdits"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/fast-tools/batch-search.ts",
+      "line": 156,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-01",
+      "reason": "batch_search git 模式严格限制只读子命令白名单并拦截外部命令/写文件参数",
+      "symbol": "tokenizeCommandArgs"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/hook-runner.ts",
+      "line": 183,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-02",
+      "reason": "Hook 子进程统一剥离宿主敏感凭据并执行超时进程树强杀",
+      "symbol": "redact"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/hook-runner.ts",
+      "line": 438,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-02",
+      "reason": "PostToolUse 退出码 0 且无显式覆盖/阻断指令时保持 0 Token 静默",
+      "symbol": ""
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/hook-runner.ts",
+      "line": 475,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-04",
+      "reason": "Stop Hook 单轮连续续跑次数硬上限熔断，杜绝死循环消耗 Token",
+      "symbol": ""
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/runners/openai-compat.ts",
+      "line": 478,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-03",
+      "reason": "按工单派单范围确定性裁剪 Skills/MCP，归零时同步卸载对应元工具 Schema",
+      "symbol": "run"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/runners/openai-compat.ts",
+      "line": 499,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-04",
+      "reason": "纯本地 FTS 毫秒级单次去重提示，同一 Ticket 同条目绝不重复注入",
+      "symbol": "run"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/runners/openai-compat.ts",
+      "line": 540,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-01",
+      "reason": "只读阶段与只读发言人回合双重剥离并拦截 apply_edits",
+      "symbol": ""
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/runners/openai-compat.ts",
+      "line": 569,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-03",
+      "reason": "外部 MCP Eager 工具按 (server, tool) 字典序固定排列，防止乱序破坏 Prompt Cache 前缀",
+      "symbol": ""
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/runners/openai-compat.ts",
+      "line": 693,
+      "bizId": "BIZ-20261206-01",
+      "ruleRef": "RULE-04",
+      "reason": "Hook overwrite 改写后的参数仍必须经过 execTool 内的只读门禁与 ExternalWriteGuardrail",
+      "symbol": "parsedCallArgs"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/runners/types.ts",
+      "line": 326,
+      "bizId": "BIZ-20261208-01",
+      "ruleRef": "RULE-03",
+      "reason": "保留数值型 Token 遥测计数器，避免被核心脱敏正则误判为密钥字符串",
+      "symbol": "sanitizeTranscriptEntry"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/stage-coordinator.ts",
+      "line": 29,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-02",
+      "reason": ".planning/yongle/ 为永乐大典知识库索引与草稿目录，不计入工单业务代码 Diff",
+      "symbol": "isInternalIgnoredDiffPath"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/zhifangsi-gate.ts",
+      "line": 58,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-03",
+      "reason": "CLI --json 非零退出码在 check 违规时属正常返回，仍须提取 stdout JSON；超时或缺失一律 Fail-Open",
+      "symbol": "normalizeRel"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/zhifangsi-gate.ts",
+      "line": 131,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-03",
+      "reason": "仅当目标仓库已接入职方司（存在 wikiDir / CODEBASE_MAP.md / storageMode）时执行子进程预门禁，避免未建档仓库空跑耗时",
+      "symbol": "runZhifangsiPreGate"
+    }
+  ],
+  "orphanAnchors": [
+    {
+      "kind": "biz",
+      "file": "packages/core/src/infra/bridges.ts",
+      "line": 261,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-01",
+      "reason": "全路径探测永乐大典(环境变量/三级库/MCP/多宿主Skills)，解绑单一 Antigravity 目录依赖",
+      "symbol": "detectEcosystemBridges"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/daemon/src/yongle-bridge.ts",
+      "line": 453,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-03",
+      "reason": "仅对 ready 且经历 gate rework 或失败命令恢复的工单生成 .draft.md；dropped 与零曲折工单严禁蒸馏",
+      "symbol": ""
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/runners/openai-compat.ts",
+      "line": 499,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-04",
+      "reason": "纯本地 FTS 毫秒级单次去重提示，同一 Ticket 同条目绝不重复注入",
+      "symbol": "run"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/stage-coordinator.ts",
+      "line": 29,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-02",
+      "reason": ".planning/yongle/ 为永乐大典知识库索引与草稿目录，不计入工单业务代码 Diff",
+      "symbol": "isInternalIgnoredDiffPath"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/zhifangsi-gate.ts",
+      "line": 58,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-03",
+      "reason": "CLI --json 非零退出码在 check 违规时属正常返回，仍须提取 stdout JSON；超时或缺失一律 Fail-Open",
+      "symbol": "normalizeRel"
+    },
+    {
+      "kind": "biz",
+      "file": "packages/executor/src/zhifangsi-gate.ts",
+      "line": 131,
+      "bizId": "BIZ-20261205-01",
+      "ruleRef": "RULE-03",
+      "reason": "仅当目标仓库已接入职方司（存在 wikiDir / CODEBASE_MAP.md / storageMode）时执行子进程预门禁，避免未建档仓库空跑耗时",
+      "symbol": "runZhifangsiPreGate"
+    }
+  ]
+}

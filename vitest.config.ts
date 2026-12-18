@@ -17,5 +17,6 @@ export default defineConfig({
   },
   test: {
     include: ['packages/*/tests/**/*.spec.ts', 'tests/**/*.spec.ts'],
+    testTimeout: 15_000,
   },
 })

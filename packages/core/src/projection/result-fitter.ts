@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { matchesPathGlobs } from '../customizations/shared.js'
 
 export const DEFAULT_TOOL_RESULT_BUDGET_BYTES = 48 * 1024
 export const WORKSPACE_CATALOG_INLINE_BYTES = 32 * 1024
@@ -277,6 +278,7 @@ export interface CatalogContextInput {
   instructionRules?: ReadonlyArray<CatalogRuleSummary>
   skills?: ReadonlyArray<CatalogSkillSummary>
   mcpServers?: ReadonlyArray<CatalogMcpServerSummary>
+  focusPaths?: ReadonlyArray<string>
   role?: 'orchestrator' | 'worker'
   confirmedHash?: string
   inlineMaxBytes?: number
@@ -294,19 +296,26 @@ function buildRulesPromptSection(
   rules: ReadonlyArray<CatalogRuleSummary>,
   role: 'orchestrator' | 'worker' | undefined,
   maxBytes: number,
+  focusPaths?: ReadonlyArray<string>,
 ): string {
   const relevant = rules.filter(r => !role || !r.roles?.length || r.roles.includes(role))
   if (!relevant.length) return ''
 
   const always = relevant.filter(r => r.alwaysApply)
-  const conditional = relevant.filter(r => !r.alwaysApply)
+  const matchedConditional = focusPaths?.length
+    ? relevant.filter(r => !r.alwaysApply && !!r.globs?.length && matchesPathGlobs(focusPaths, r.globs))
+    : []
+  const matchedIds = new Set(matchedConditional.map(r => r.id))
+  const conditional = relevant.filter(r => !r.alwaysApply && !matchedIds.has(r.id))
+  const inlineCandidates = [...always, ...matchedConditional]
   const parts: string[] = []
   let usedBytes = 0
 
-  if (always.length) {
+  if (inlineCandidates.length) {
     const alwaysLines: string[] = ['Active Global & Project Rules (project overrides global):']
-    for (const r of always) {
-      const header = `### [${r.scope}] ${r.name} (id=${r.id})`
+    for (const r of inlineCandidates) {
+      const tag = !r.alwaysApply ? ' [matched-globs]' : ''
+      const header = `### [${r.scope}] ${r.name} (id=${r.id})${tag}`
       const entry = `${header}\n${r.content}`
       const entryBytes = Buffer.byteLength(entry, 'utf8')
       if (usedBytes + entryBytes <= maxBytes) {
@@ -368,13 +377,20 @@ export function computeCatalogContextInjection(input: CatalogContextInput): Cata
     ...(skillCatalog?.length ? { skills: skillCatalog } : {}),
     ...(mcpCatalog?.length ? { externalMcpServers: mcpCatalog } : {}),
   }
+  const normalizedFocus = input.focusPaths?.length
+    ? [...new Set(input.focusPaths.map(p => p.trim()).filter(Boolean))].sort()
+    : undefined
   const rulesText = input.instructionRules?.length
-    ? buildRulesPromptSection(input.instructionRules, input.role, rulesMax)
+    ? buildRulesPromptSection(input.instructionRules, input.role, rulesMax, normalizedFocus)
     : ''
 
   const serializedCatalog = JSON.stringify(catalogPayload)
   const digestSource = hasCustomizations
-    ? JSON.stringify({ catalog: catalogPayload, instructionRules: input.instructionRules ?? [] })
+    ? JSON.stringify({
+        catalog: catalogPayload,
+        instructionRules: input.instructionRules ?? [],
+        ...(normalizedFocus ? { focusPaths: normalizedFocus } : {}),
+      })
     : serializedCatalog
   const digest = createHash('sha256')
     .update(`${input.ticketId}\n${input.directory}\n${digestSource}`, 'utf8')

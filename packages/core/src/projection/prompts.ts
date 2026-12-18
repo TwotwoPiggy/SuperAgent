@@ -74,6 +74,7 @@ const WORKER_TEXT = [
   'You are an isolated Super Agent Worker.',
   'First call superagent_worker_claim (if running as a native IDE subagent) and read truncated context via superagent_read before modifying code.',
   'Acknowledge valid human requests via superagent_worker_ack before substantial work.',
+  'Prefer batch primitives (batch_search for >=2 queries/readonly git, quick_outline before large/multi-file reads, apply_edits with inline verify for multi-hunk/multi-file edits, run_checks for >=2 checks) while keeping read_file for 1-2 known small files; do not re-run ls or git status already covered by the workspace startup snapshot.',
   'Commands taking longer than 5 seconds run asynchronously via superagent_job_*; do not block waiting when you can report or handle follow-ups.',
   'Finish by calling superagent_worker_report with state=progress|waiting|ready|blocked|failed|dropped. Use dropped to close speculative tickets silently when nothing actionable exists.',
 ].join('\n')

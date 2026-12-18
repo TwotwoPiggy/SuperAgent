@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🏛️ 三省六部总纲看板 — Worker 跨端 Hooks 双层同步与上下文防膨胀增强</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --card-border: #334155;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --success-bg: rgba(16, 185, 129, 0.12);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.12);
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --tag-bg: #334155;
+      --code-bg: #0f172a;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card-bg: #ffffff;
+        --card-border: #e2e8f0;
+        --text-main: #0f172a;
+        --text-sub: #64748b;
+        --primary: #2563eb;
+        --primary-hover: #1d4ed8;
+        --success: #059669;
+        --success-bg: #ecfdf5;
+        --warning: #d97706;
+        --warning-bg: #fffbeb;
+        --danger: #dc2626;
+        --danger-bg: #fef2f2;
+        --tag-bg: #f1f5f9;
+        --code-bg: #f1f5f9;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body { background-color: var(--bg); color: var(--text-main); line-height: 1.6; padding: 24px 16px; }
+    .container { max-width: 920px; margin: 0 auto; }
+    
+    /* Header */
+    header { margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--card-border); }
+    .header-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    h1 { font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge-0token { font-size: 0.75rem; background: var(--success-bg); color: var(--success); padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--success); font-weight: normal; }
+    
+    /* Permanent Sync Banner */
+    .sync-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+      transition: all 0.3s ease;
+    }
+    .sync-banner.banner-warning {
+      background: var(--warning-bg);
+      border: 1px solid var(--warning);
+      color: var(--warning);
+    }
+    .sync-banner.banner-success {
+      background: var(--success-bg);
+      border: 1px solid var(--success);
+      color: var(--success);
+    }
+    .sync-banner.banner-danger {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger);
+      color: var(--danger);
+    }
+    .banner-content { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+    .banner-actions { display: flex; gap: 8px; align-items: center; }
+
+    /* Progress Dashboard */
+    .progress-box { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 16px; margin: 16px 0; }
+    .progress-stats { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; color: var(--text-sub); margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+    .progress-bar-bg { background: var(--tag-bg); border-radius: 9999px; height: 10px; overflow: hidden; }
+    .progress-bar-fill { background: linear-gradient(90deg, var(--primary), var(--success)); height: 100%; transition: width 0.3s ease; }
+    
+    /* Action Bar */
+    .action-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--card-border); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s; }
+    button:hover { border-color: var(--primary); color: var(--primary); }
+    button.btn-primary { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+    button.btn-primary:hover { background: var(--primary-hover); }
+    button.btn-warning { background: var(--warning); color: #ffffff; border-color: var(--warning); font-weight: 600; }
+    button.btn-warning:hover { opacity: 0.9; }
+    button.btn-success { background: var(--success); color: #ffffff; border-color: var(--success); }
+    button.btn-success:hover { opacity: 0.9; }
+    button.btn-active { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+    button.btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+    
+    /* Tabs */
+    .filter-tabs { display: flex; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 2px; }
+    .filter-btn { border: none; background: transparent; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; }
+    .filter-btn.active { background: var(--primary); color: #fff; }
+    
+    /* UAT Card */
+    .uat-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 18px; margin-bottom: 14px; transition: all 0.2s; position: relative; }
+    .uat-card.passed { border-color: var(--success); }
+    .uat-card-header { display: flex; align-items: flex-start; gap: 14px; }
+    
+    /* Custom Checkbox */
+    .checkbox-wrapper { position: relative; display: flex; align-items: center; margin-top: 2px; }
+    .uat-checkbox { appearance: none; width: 22px; height: 22px; border: 2px solid var(--card-border); border-radius: 6px; cursor: pointer; background: var(--card-bg); display: grid; place-content: center; transition: all 0.2s; }
+    .uat-checkbox:checked { background: var(--success); border-color: var(--success); }
+    .uat-checkbox:checked::after { content: "✔"; color: #fff; font-size: 13px; font-weight: bold; }
+    .uat-checkbox:hover { border-color: var(--primary); }
+    
+    .uat-title-area { flex: 1; }
+    .uat-meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+    .tag-id { font-weight: 700; color: var(--primary); font-size: 0.85rem; font-family: monospace; background: var(--tag-bg); padding: 1px 6px; border-radius: 4px; }
+    .tag-trace { font-size: 0.75rem; color: var(--text-sub); background: var(--tag-bg); padding: 1px 6px; border-radius: 4px; }
+    .status-badge { font-size: 0.75rem; padding: 1px 8px; border-radius: 9999px; font-weight: 600; margin-left: auto; }
+    .status-badge.pending { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning); }
+    .status-badge.done { background: var(--success-bg); color: var(--success); border: 1px solid var(--success); }
+    .uat-title { font-size: 1rem; font-weight: 600; }
+    
+    /* Details */
+    .uat-details { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--card-border); font-size: 0.88rem; display: flex; flex-direction: column; gap: 8px; }
+    .detail-row { display: flex; gap: 8px; }
+    .detail-label { font-weight: 600; color: var(--text-sub); min-width: 80px; flex-shrink: 0; }
+    .detail-content { color: var(--text-main); flex: 1; }
+    .prd-expected-box { background: var(--success-bg); border-left: 3px solid var(--success); padding: 8px 12px; border-radius: 0 6px 6px 0; margin-top: 4px; }
+    .prd-expected-box .detail-label { color: var(--success); }
+    
+    /* Defect Box */
+    .defect-section { margin-top: 10px; }
+    .defect-toggle { font-size: 0.75rem; color: var(--text-sub); background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; }
+    .defect-panel { display: none; margin-top: 8px; background: var(--tag-bg); padding: 10px; border-radius: 8px; }
+    .defect-input { width: 100%; padding: 8px; border: 1px solid var(--card-border); background: var(--bg); color: var(--text-main); border-radius: 6px; font-size: 0.85rem; margin-bottom: 6px; }
+    
+    /* Toast */
+    #toast { position: fixed; bottom: 24px; right: 24px; background: var(--card-bg); color: var(--text-main); border: 1px solid var(--primary); box-shadow: 0 10px 25px rgba(0,0,0,0.3); border-radius: 8px; padding: 12px 18px; font-size: 0.85rem; display: none; z-index: 1000; animation: fadeIn 0.3s; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-title-row">
+        <h1>🏛️ 🏛️ 三省六部总纲看板 — Worker 跨端 Hooks 双层同步与上下文防膨胀增强 <span class="badge-0token">0 Token 本地编译</span></h1>
+      </div>
+      <div class="progress-box">
+        <div class="progress-stats">
+          <span>验收通过进度: <strong id="progress-text">0 / 4 (0%)</strong></span>
+          <span id="sync-status">⏳ 正在探测本地持久化连接...</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="progress-fill" class="progress-bar-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 防脱节持久化告警横幅 -->
+    <div id="sync-banner" class="sync-banner banner-warning">
+      <div class="banner-content">
+        <span id="banner-icon">⚠️</span>
+        <span id="banner-text">正在检查本地 TASK.md 关联状态...</span>
+      </div>
+      <div class="banner-actions">
+        <button id="btn-banner-action" class="btn-warning btn-sm" onclick="handleBannerAction()">📁 关联本地文件</button>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <div class="btn-group">
+        <button id="btn-link-file" class="btn-primary" onclick="handleMainLinkButtonClick()">📁 关联本地 TASK.md (自动静默保存)</button>
+        <button id="btn-change-file" style="display: none;" onclick="linkLocalFile(true)">🔄 切换关联</button>
+        <button id="btn-reload-md" onclick="reloadFromLocalMarkdown()" title="在外部修改了 Markdown 时，点击立即重新读取最新内容更新看板">📥 从本地 MD 重载更新</button>
+        <button id="btn-sync-to-md" onclick="forceSyncToLocalMarkdown()" title="将当前页面勾选状态强制写回本地 Markdown 文件">💾 立即同步到 MD</button>
+        <button onclick="copyLatestMarkdown()">📋 复制 Markdown</button>
+        <button id="btn-download" onclick="downloadMarkdown()">💾 导出文件</button>
+      </div>
+      <div class="filter-tabs">
+        <button class="filter-btn active" onclick="filterItems('all', this)">全部 (<span id="count-all">4</span>)</button>
+        <button class="filter-btn" onclick="filterItems('pending', this)">待验收 (<span id="count-pending">4</span>)</button>
+        <button class="filter-btn" onclick="filterItems('passed', this)">已通过 (<span id="count-passed">0</span>)</button>
+      </div>
+    </div>
+
+    <main id="uat-list"></main>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const SOURCE_FILE_NAME = "TASK.md";
+    const SOURCE_REL_PATH = ".sansheng\\TASK.md";
+    const IS_SERVE_MODE = false;
+    const SERVE_PORT = null;
+
+    let items = [{"id":"UAT-01","passed":false,"title":"项目配置 `.superagent/customizations.json` 设置 `allowGlobalSkills: [\"zhifangsi*\"]` 时，自动同步至隔离 Worktree，屏蔽其余全局技能但完整保留项目本地技能，且 `disabledSkills` 黑名单优先生效","trace":"REQ-01, REQ-02","preconditions":"","steps":"","expected":"","rawHeaderLine":"- [ ] `[UAT-01]` (溯源: REQ-01, REQ-02) 项目配置 `.superagent/customizations.json` 设置 `allowGlobalSkills: [\"zhifangsi*\"]` 时，自动同步至隔离 Worktree，屏蔽其余全局技能但完整保留项目本地技能，且 `disabledSkills` 黑名单优先生效","rawText":"项目配置 `.superagent/customizations.json` 设置 `allowGlobalSkills: [\"zhifangsi*\"]` 时，自动同步至隔离 Worktree，屏蔽其余全局技能但完整保留项目本地技能，且 `disabledSkills` 黑名单优先生效"},{"id":"UAT-02","passed":false,"title":"同时存在全局/项目级 Antigravity `hooks.json` 与 Claude `settings.local.json#hooks` 时正确合并；`PostToolUse` 退出码 `0` 时 LLM 消息 `0 Token` 增长，退出码非 `0` 或 `PreToolUse` `deny`/`exit 2` 时精准阻断/注入精简诊断，`Stop` `continue` 超 3 次自动熔断","trace":"REQ-03, REQ-04","preconditions":"","steps":"","expected":"","rawHeaderLine":"- [ ] `[UAT-02]` (溯源: REQ-03, REQ-04) 同时存在全局/项目级 Antigravity `hooks.json` 与 Claude `settings.local.json#hooks` 时正确合并；`PostToolUse` 退出码 `0` 时 LLM 消息 `0 Token` 增长，退出码非 `0` 或 `PreToolUse` `deny`/`exit 2` 时精准阻断/注入精简诊断，`Stop` `continue` 超 3 次自动熔断","rawText":"同时存在全局/项目级 Antigravity `hooks.json` 与 Claude `settings.local.json#hooks` 时正确合并；`PostToolUse` 退出码 `0` 时 LLM 消息 `0 Token` 增长，退出码非 `0` 或 `PreToolUse` `deny`/`exit 2` 时精准阻断/注入精简诊断，`Stop` `continue` 超 3 次自动熔断"},{"id":"UAT-03","passed":false,"title":"`superagent_route` 传入 `allow_skills: []`、`allow_mcp: []` 及含路径的任务描述时，Worker 请求 `tools` 数组自动卸除 `activate_skill` 与 `mcp_*` 元工具，且命中路径 `globs` 的条件规则自动内联正文（续跑轮次 `0 byte` 去重）","trace":"REQ-05, REQ-06","preconditions":"","steps":"","expected":"","rawHeaderLine":"- [ ] `[UAT-03]` (溯源: REQ-05, REQ-06) `superagent_route` 传入 `allow_skills: []`、`allow_mcp: []` 及含路径的任务描述时，Worker 请求 `tools` 数组自动卸除 `activate_skill` 与 `mcp_*` 元工具，且命中路径 `globs` 的条件规则自动内联正文（续跑轮次 `0 byte` 去重）","rawText":"`superagent_route` 传入 `allow_skills: []`、`allow_mcp: []` 及含路径的任务描述时，Worker 请求 `tools` 数组自动卸除 `activate_skill` 与 `mcp_*` 元工具，且命中路径 `globs` 的条件规则自动内联正文（续跑轮次 `0 byte` 去重）"},{"id":"UAT-04","passed":false,"title":"Web 管控面板与 `superagent_customizations` 正确呈现双层 Hooks 与白名单配置，全库 `pnpm check`（类型检查 + 构建 + 全量测试）100% 绿灯","trace":"REQ-03, REQ-07","preconditions":"","steps":"","expected":"","rawHeaderLine":"- [ ] `[UAT-04]` (溯源: REQ-03, REQ-07) Web 管控面板与 `superagent_customizations` 正确呈现双层 Hooks 与白名单配置，全库 `pnpm check`（类型检查 + 构建 + 全量测试）100% 绿灯","rawText":"Web 管控面板与 `superagent_customizations` 正确呈现双层 Hooks 与白名单配置，全库 `pnpm check`（类型检查 + 构建 + 全量测试）100% 绿灯"}];
+    let rawMarkdown = "# 🏛️ 三省六部总纲看板 — Worker 跨端 Hooks 双层同步与上下文防膨胀增强\n\n> **阶段**：`UAT` | **目标项目**：`universal-superagent` | **业务档案**：`BIZ-20261206-01`\n\n## 1. 原子需求清单 (ALIGN 定稿)\n- `[REQ-01]` 双层全局继承白名单（Workspace Allowlist）：支持全局 `settings.customizations` 与项目级 `.superagent/customizations.json`（兼容 `.superagent/policy.json#customizations`）配置 `allowGlobalRules/Skills/McpServers/Hooks`（支持 `*` 通配）；未设默认全继承，设 `[]` 全屏蔽 User 级全局项且不伤 Project 级本地项，与 `disabled*` 并存时黑名单优先（Deny Wins）\n- `[REQ-02]` Worktree 未跟踪配置同步：扩展 `syncUntrackedProjectCustomizations` 镜像 `.superagent/customizations.json`、`.superagent/hooks.json`、`.agents/hooks.json`、`.agent/hooks.json`、`.claude/settings.local.json` 并写入 `info/exclude`，防软链逃逸\n- `[REQ-03]` 跨 Harness 双层 Hooks 解析器（`hooks-loader.ts`）：按 `Global -> Project` 同名覆盖合并 `.superagent/hooks.json`、Antigravity `hooks.json` 与 Claude `settings(.local).json#hooks`，纳入 `computeCacheFingerprint` 指纹、`readResource` 与 Web 面板/CLI 可观测输出\n- `[REQ-04]` Worker 进程外零 Token Hook 执行引擎（`HookRunner`）：跨平台净环境（`scrubChildEnvironment`）+ 超时强杀进程树运行 `PreToolUse` / `PostToolUse` / `Stop`（`SessionStart` 默认关闭，显式开启限 `2 KiB`）；退出码 `0` 无指令时 `0 Token` 静默放行，仅拦截（`deny` / `exit 2`）、覆写、非 `0` 报错（`\u003c=1000` 字符）或 `Stop` `continue`（限 3 次防死循环）时注入上下文\n- `[REQ-05]` Router 派单级能力范围契约：扩展 `Execution`、`AssessmentOutcome` 与 `superagent_route` 支持可选 `focus_paths`、`allow_skills`、`allow_mcp`，旧版持久化 Ticket 100% 兼容读取\n- `[REQ-06]` 目录按需裁剪、元工具瘦身与 `globs` 预展开：按派单过滤后若可用 Skills 或 MCP 数为 `0`，自动从 `OpenAICompatRunner` 移除 `activate_skill` / `mcp_list_tools` / `mcp_call_tool` Schema；结合 `focus_paths` 与工单标题/正文自动提取路径特征，预展开命中的条件规则 `globs`（受 `24 KiB` 预算与 SHA-256 去重约束）\n- `[REQ-07]` 全链路自动化验证：补齐双层白名单、Worktree 同步、三源 Hooks 零 Token 闭环、派单裁剪与 `globs` 预展开单测及集成测试，`pnpm check` 100% 绿灯\n\n## 2. 边界铁律\n- `[RULE-01]` 向后兼容与 Deny-Wins：未配置 `allowGlobal*` 时保持全量继承；黑名单始终优先于白名单；白名单仅过滤 `global` 作用域，绝不剔除 `project` 本地定制项\n- `[RULE-02]` 零 Token 静默与净环境：Hook 子进程强制剥离宿主敏感环境变量并设超时强杀；正常成功放行时 LLM 上下文 `0 Token` 增量，错误/拦截摘要硬限 `\u003c= 1000` 字符，`SessionStart` 默认不开启（开启时硬限 `2 KiB`）\n- `[RULE-03]` 确定性裁剪零盲删：未显式指定 `allow_skills`/`allow_mcp` 时不做关键词黑盒盲删；归零时必须同步卸载对应元工具 Schema；预展开 `globs` 规则严格遵守 `24 KiB` 预算\n- `[RULE-04]` 安全门禁与防死循环：Hook `overwrite` 严禁绕过只读阶段（`review`/`verify`）与 `ExternalWriteGuardrail`；`Stop` Hook 单工单单轮最多连续 `continue` 3 次\n\n## 3. 执行任务队列与依赖拓扑 (PLAN)\n- [x] [TASK-01]: （🟡 顺序底座 · `@superagent/core`）实现双层白名单合并、三源 `hooks-loader.ts`、派单契约与 `globs` 路径预展开引擎 `[REQ-01]` `[REQ-03]` `[REQ-05]` `[REQ-06]`\n- [x] [TASK-02]: （🟢 独立模块 · `@superagent/executor`）扩展 Worktree 未跟踪配置同步与跨平台零 Token `HookRunner` 执行器 `[REQ-02]` `[REQ-04]`\n- [x] [TASK-03]: （🔴 强联动 · `@superagent/executor` + `@superagent/daemon`）打通 `OpenAICompatRunner` Hook 闭环、元工具动态瘦身与 `superagent_route` 路由裁剪 `[REQ-04]` `[REQ-05]` `[REQ-06]`\n- [x] [TASK-04]: （🟡 收尾门禁 · `@superagent/panel` + `@superagent/cli` + 测试矩阵）补齐面板/CLI 可观测展示、全链路单测/集成测试并通过 `pnpm check` `[REQ-03]` `[REQ-07]`\n\n## 4. 四要素 UAT 验收清单\n- [ ] `[UAT-01]` (溯源: REQ-01, REQ-02) 项目配置 `.superagent/customizations.json` 设置 `allowGlobalSkills: [\"zhifangsi*\"]` 时，自动同步至隔离 Worktree，屏蔽其余全局技能但完整保留项目本地技能，且 `disabledSkills` 黑名单优先生效\n- [ ] `[UAT-02]` (溯源: REQ-03, REQ-04) 同时存在全局/项目级 Antigravity `hooks.json` 与 Claude `settings.local.json#hooks` 时正确合并；`PostToolUse` 退出码 `0` 时 LLM 消息 `0 Token` 增长，退出码非 `0` 或 `PreToolUse` `deny`/`exit 2` 时精准阻断/注入精简诊断，`Stop` `continue` 超 3 次自动熔断\n- [ ] `[UAT-03]` (溯源: REQ-05, REQ-06) `superagent_route` 传入 `allow_skills: []`、`allow_mcp: []` 及含路径的任务描述时，Worker 请求 `tools` 数组自动卸除 `activate_skill` 与 `mcp_*` 元工具，且命中路径 `globs` 的条件规则自动内联正文（续跑轮次 `0 byte` 去重）\n- [ ] `[UAT-04]` (溯源: REQ-03, REQ-07) Web 管控面板与 `superagent_customizations` 正确呈现双层 Hooks 与白名单配置，全库 `pnpm check`（类型检查 + 构建 + 全量测试）100% 绿灯\n";
+    let fileHandle = null;
+    let pendingHandle = null;
+    let pendingOfflineChanges = {};
+    let lastDiskMtime = null;
+    let activeFilter = 'all';
+
+    // ==========================================
+    // 1. IndexedDB 存储适配器 (记忆 FileHandle)
+    // ==========================================
+    const UATStorage = {
+      dbName: 'sansheng_uat_store_v2',
+      storeName: 'handles',
+      handleKey: 'active_file_handle',
+      metaKey: 'active_file_meta',
+
+      async openDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('IndexedDB 不受支持'));
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              db.createObjectStore(this.storeName);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async saveHandle(handle) {
+        try {
+          const db = await this.openDB();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            const store = tx.objectStore(this.storeName);
+            store.put(handle, this.handleKey);
+            store.put({
+              name: handle.name,
+              linkedAt: Date.now(),
+              sourceRelPath: SOURCE_REL_PATH,
+            }, this.metaKey);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {
+          console.warn('存储句柄至 IndexedDB 失败:', e);
+          return false;
+        }
+      },
+
+      async getStoredHandle() {
+        try {
+          const db = await this.openDB();
+          return new Promise((resolve) => {
+            const tx = db.transaction(this.storeName, 'readonly');
+            const store = tx.objectStore(this.storeName);
+            const req = store.get(this.handleKey);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          });
+        } catch (e) {
+          return null;
+        }
+      },
+
+      async clearHandle() {
+        try {
+          const db = await this.openDB();
+          const tx = db.transaction(this.storeName, 'readwrite');
+          tx.objectStore(this.storeName).delete(this.handleKey);
+          tx.objectStore(this.storeName).delete(this.metaKey);
+        } catch (e) {}
+      }
+    };
+
+    // ==========================================
+    // 2. 页面初始化与自动恢复
+    // ==========================================
+    async function init() {
+      // 1. 尝试从 localStorage 恢复用户历史勾选状态作为初始渲染
+      const cached = localStorage.getItem('sansheng_uat_states');
+      if (cached) {
+        try {
+          const stateMap = JSON.parse(cached);
+          items.forEach(it => {
+            if (stateMap[it.id] !== undefined) {
+              it.passed = stateMap[it.id];
+            }
+          });
+        } catch (e) {}
+      }
+      render();
+
+      // 2. 如果处于 CLI --serve 微服务模式，通过 HTTP API 自动连接
+      if (IS_SERVE_MODE) {
+        initServeMode();
+        return;
+      }
+
+      // 3. 浏览器原生文件句柄自动恢复尝试
+      await tryRestoreStoredHandle();
+    }
+
+    async function initServeMode() {
+      try {
+        const res = await fetch('/api/status');
+        if (res.ok) {
+          const data = await res.json();
+          lastDiskMtime = data.mtime;
+          updateSyncUI('server-connected', data.fileName || SOURCE_FILE_NAME);
+          startServePolling();
+          return;
+        }
+      } catch (e) {}
+      updateSyncUI('server-error');
+    }
+
+    function startServePolling() {
+      setInterval(async () => {
+        try {
+          const res = await fetch('/api/status');
+          if (res.ok) {
+            const data = await res.json();
+            if (lastDiskMtime && data.mtime > lastDiskMtime) {
+              lastDiskMtime = data.mtime;
+              if (data.markdown && data.markdown !== rawMarkdown) {
+                rawMarkdown = data.markdown;
+                items = parseUATBlocksClient(rawMarkdown);
+                render();
+                showToast('⚡ 本地文件已在外部被更新，看板已自动重载对齐');
+              }
+            }
+          }
+        } catch (e) {}
+      }, 2500);
+    }
+
+    async function tryRestoreStoredHandle() {
+      if (!window.showOpenFilePicker && !window.indexedDB) {
+        updateSyncUI('unsupported');
+        return;
+      }
+
+      try {
+        const stored = await UATStorage.getStoredHandle();
+        if (!stored) {
+          updateSyncUI('disconnected');
+          return;
+        }
+
+        // 探测浏览器授权状态
+        const permission = await stored.queryPermission({ mode: 'readwrite' });
+        if (permission === 'granted') {
+          // 自动无感重连成功！
+          fileHandle = stored;
+          await syncAndReconcileWithDisk(fileHandle, false);
+          updateSyncUI('connected', fileHandle.name);
+          showToast('🟢 已自动恢复关联: ' + fileHandle.name + ' 并对齐最新状态');
+        } else {
+          // 浏览器需要手势重新授权 (prompt)
+          pendingHandle = stored;
+          updateSyncUI('prompt', stored.name);
+        }
+      } catch (e) {
+        console.warn('尝试恢复历史文件句柄失败:', e);
+        updateSyncUI('disconnected');
+      }
+    }
+
+    // ==========================================
+    // 3. 核心界面状态切换 (横幅、按钮、状态指示)
+    // ==========================================
+    function updateSyncUI(state, fileName = '') {
+      const banner = document.getElementById('sync-banner');
+      const bannerIcon = document.getElementById('banner-icon');
+      const bannerText = document.getElementById('banner-text');
+      const bannerBtn = document.getElementById('btn-banner-action');
+      const mainBtn = document.getElementById('btn-link-file');
+      const changeBtn = document.getElementById('btn-change-file');
+      const syncStatus = document.getElementById('sync-status');
+      const targetName = fileName || SOURCE_FILE_NAME;
+
+      if (state === 'connected' || state === 'server-connected') {
+        banner.className = 'sync-banner banner-success';
+        bannerIcon.innerText = '🟢';
+        bannerText.innerText = '已实时连接本地磁盘文件: ' + targetName + ' (所有勾选将自动静默双向写回)';
+        bannerBtn.style.display = 'none';
+
+        mainBtn.innerHTML = '🟢 已关联: ' + escapeHtml(targetName);
+        mainBtn.className = '';
+        changeBtn.style.display = 'inline-flex';
+        syncStatus.innerText = '🟢 本地文件自动同步中';
+      } else if (state === 'prompt') {
+        banner.className = 'sync-banner banner-warning';
+        bannerIcon.innerText = '⚡';
+        bannerText.innerText = '检测到上次关联的本地文件: ' + targetName + '。浏览器需您确认一键授权以激活自动保存。';
+        bannerBtn.style.display = 'inline-flex';
+        bannerBtn.className = 'btn-warning btn-sm';
+        bannerBtn.innerText = '⚡ 一键授权恢复';
+
+        mainBtn.innerHTML = '⚡ 点击恢复关联: ' + escapeHtml(targetName);
+        mainBtn.className = 'btn-warning';
+        changeBtn.style.display = 'inline-flex';
+        syncStatus.innerText = '⚡ 等待一键恢复授权';
+      } else if (state === 'unsupported') {
+        banner.className = 'sync-banner banner-danger';
+        bannerIcon.innerText = '⚠️';
+        bannerText.innerText = '当前浏览器不支持 File System Access API，建议使用 Chrome/Edge 浏览器以体验静默保存。';
+        bannerBtn.style.display = 'none';
+        mainBtn.style.display = 'none';
+        syncStatus.innerText = '⚠️ 浏览器不支持文件直连';
+      } else {
+        // disconnected
+        banner.className = 'sync-banner banner-warning';
+        bannerIcon.innerText = '⚠️';
+        bannerText.innerText = '【重要警示】当前尚未关联本地文件（如 ' + targetName + '）！在此页面的勾选不会自动写回磁盘！';
+        bannerBtn.style.display = 'inline-flex';
+        bannerBtn.className = 'btn-warning btn-sm';
+        bannerBtn.innerText = '📁 立即关联文件';
+
+        mainBtn.innerHTML = '📁 关联本地 ' + escapeHtml(targetName) + ' (自动静默保存)';
+        mainBtn.className = 'btn-primary';
+        changeBtn.style.display = 'none';
+        syncStatus.innerText = '🔴 未关联本地文件 (修改未保存至磁盘)';
+      }
+    }
+
+    // ==========================================
+    // 4. 关联、恢复与切换文件操作
+    // ==========================================
+    async function handleBannerAction() {
+      if (pendingHandle) {
+        await reconnectPendingHandle();
+      } else {
+        await linkLocalFile(false);
+      }
+    }
+
+    async function handleMainLinkButtonClick() {
+      if (pendingHandle) {
+        await reconnectPendingHandle();
+      } else if (!fileHandle) {
+        await linkLocalFile(false);
+      } else {
+        showToast('🟢 当前已成功关联 ' + fileHandle.name);
+      }
+    }
+
+    async function reconnectPendingHandle() {
+      if (!pendingHandle) return false;
+      try {
+        const perm = await pendingHandle.requestPermission({ mode: 'readwrite' });
+        if (perm === 'granted') {
+          fileHandle = pendingHandle;
+          pendingHandle = null;
+          await syncAndReconcileWithDisk(fileHandle, true);
+          updateSyncUI('connected', fileHandle.name);
+          showToast('🎉 成功恢复关联 ' + fileHandle.name + '！自动静默保存已就绪。');
+          return true;
+        } else {
+          showToast('⚠️ 授权未通过，继续保持未关联状态');
+          return false;
+        }
+      } catch (err) {
+        console.warn('请求文件权限异常:', err);
+        showToast('⚠️ 请求权限失败: ' + err.message);
+        return false;
+      }
+    }
+
+    async function linkLocalFile(forceNew = false) {
+      if (!window.showOpenFilePicker) {
+        alert('当前浏览器环境不支持 File System Access API，请使用 Chrome 或 Edge 浏览器体验自动静默保存。');
+        return false;
+      }
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{
+            description: 'Markdown 任务与测试计划文件',
+            accept: { 'text/markdown': ['.md'] }
+          }]
+        });
+
+        fileHandle = handle;
+        pendingHandle = null;
+        await UATStorage.saveHandle(handle);
+        await syncAndReconcileWithDisk(fileHandle, true);
+        updateSyncUI('connected', handle.name);
+        showToast('🎉 成功关联本地文件: ' + handle.name + '！后续勾选将实时静默写入。');
+        return true;
+      } catch (e) {
+        // 用户取消选择
+        return false;
+      }
+    }
+
+    // ==========================================
+    // 5. 双向对齐算法 (Reconciliation)
+    // ==========================================
+    async function syncAndReconcileWithDisk(handle, userTriggered = false) {
+      try {
+        const file = await handle.getFile();
+        lastDiskMtime = file.lastModified;
+        const diskText = await file.text();
+
+        let mergedText = diskText || '';
+        const pendingIds = Object.keys(pendingOfflineChanges);
+
+        // 如果在断开或未授权期间有离线打勾变动，增量叠加合并回本地文件
+        if (pendingIds.length > 0 && mergedText) {
+          pendingIds.forEach(id => {
+            const passed = pendingOfflineChanges[id];
+            const idRegex = new RegExp('(-\\s*\\[)[ xX](\\]\\s*.*?\\[?' + escapeRegex(id) + '\\]?)', 'i');
+            const replacement = passed ? '$1x$2' : '$1 $2';
+            mergedText = mergedText.replace(idRegex, replacement);
+          });
+
+          // 写回磁盘
+          const writable = await handle.createWritable();
+          await writable.write(mergedText);
+          await writable.close();
+          pendingOfflineChanges = {};
+          showToast('🔄 已将离线勾选变更成功合并写回本地文件: ' + handle.name);
+        }
+
+        if (mergedText) {
+          rawMarkdown = mergedText;
+          items = parseUATBlocksClient(rawMarkdown);
+        }
+
+        render();
+      } catch (e) {
+        console.error('双向对齐本地文件失败:', e);
+        showToast('⚠️ 读取本地文件失败: ' + e.message);
+      }
+    }
+
+    // 窗口切回时热检测本地文件变动
+    window.addEventListener('focus', async () => {
+      if (fileHandle) {
+        try {
+          const file = await fileHandle.getFile();
+          if (lastDiskMtime && file.lastModified > lastDiskMtime) {
+            lastDiskMtime = file.lastModified;
+            const diskText = await file.text();
+            if (diskText && diskText !== rawMarkdown) {
+              const reloadBtn = document.getElementById('btn-reload-md');
+              if (reloadBtn) {
+                reloadBtn.classList.add('btn-warning');
+                reloadBtn.innerText = '⚡ 发现 MD 外部修改 (点击重载)';
+              }
+              rawMarkdown = diskText;
+              items = parseUATBlocksClient(rawMarkdown);
+              render();
+              showToast('⚡ 检测到本地文件在外部被更新，看板已自动同步刷新');
+            }
+          }
+        } catch (e) {}
+      }
+    });
+
+    // ==========================================
+    // 6. 从本地 MD 重载更新 HTML 看板 (Pull from MD)
+    // ==========================================
+    async function reloadFromLocalMarkdown() {
+      const reloadBtn = document.getElementById('btn-reload-md');
+      if (reloadBtn) {
+        reloadBtn.classList.remove('btn-warning');
+        reloadBtn.innerText = '📥 从本地 MD 重载更新';
+      }
+
+      // 1. 如果处于 CLI --serve 服务模式
+      if (IS_SERVE_MODE) {
+        try {
+          const res = await fetch('/api/status');
+          if (res.ok) {
+            const data = await res.json();
+            if (data.markdown) {
+              rawMarkdown = data.markdown;
+              items = parseUATBlocksClient(rawMarkdown);
+              lastDiskMtime = data.mtime;
+              render();
+              showToast('🎉 已成功从本地服务重新加载最新 ' + (data.fileName || SOURCE_FILE_NAME) + '！');
+              return;
+            }
+          }
+        } catch (e) {
+          showToast('⚠️ 从本地服务获取最新内容失败: ' + e.message);
+          return;
+        }
+      }
+
+      // 2. 存在 pendingHandle（已记忆但未授权）
+      if (!fileHandle && pendingHandle) {
+        const restored = await reconnectPendingHandle();
+        if (restored && fileHandle) {
+          await loadTextFromFileHandle(fileHandle);
+        }
+        return;
+      }
+
+      // 3. 正常已关联模式
+      if (fileHandle) {
+        await loadTextFromFileHandle(fileHandle);
+        return;
+      }
+
+      // 4. 未关联文件 -> 提示引导选择本地文件并载入
+      const willLink = confirm(
+        '当前尚未关联本地文件（如 ' + SOURCE_FILE_NAME + '）！\n\n' +
+        '是否立即选择本地文件以载入最新内容更新本看板？'
+      );
+      if (willLink) {
+        const linked = await linkLocalFile(false);
+        if (linked && fileHandle) {
+          await loadTextFromFileHandle(fileHandle);
+        }
+      }
+    }
+
+    async function loadTextFromFileHandle(handle) {
+      try {
+        const file = await handle.getFile();
+        lastDiskMtime = file.lastModified;
+        const text = await file.text();
+        if (!text || !text.trim()) {
+          showToast('⚠️ 本地文件内容为空');
+          return;
+        }
+        rawMarkdown = text;
+        items = parseUATBlocksClient(rawMarkdown);
+        render();
+        updateSyncUI('connected', handle.name);
+        showToast('🎉 成功从本地 ' + handle.name + ' 重载最新内容并更新看板！');
+      } catch (err) {
+        console.error('重载本地文件失败:', err);
+        showToast('⚠️ 读取本地文件失败: ' + err.message);
+      }
+    }
+
+    // ==========================================
+    // 7. 立即强制将当前看板状态同步写回 MD (Push to MD)
+    // ==========================================
+    async function forceSyncToLocalMarkdown() {
+      // 1. 服务模式
+      if (IS_SERVE_MODE) {
+        try {
+          const res = await fetch('/api/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ markdown: rawMarkdown })
+          });
+          if (res.ok) {
+            showToast('✅ 成功将当前全部验收状态同步保存至本地文件！');
+          } else {
+            showToast('⚠️ 本地服务保存失败: ' + res.statusText);
+          }
+        } catch (e) {
+          showToast('⚠️ 连接本地服务失败: ' + e.message);
+        }
+        return;
+      }
+
+      // 2. 待授权模式
+      if (!fileHandle && pendingHandle) {
+        const restored = await reconnectPendingHandle();
+        if (!restored) return;
+      }
+
+      // 3. 已关联文件
+      if (fileHandle) {
+        try {
+          const writable = await fileHandle.createWritable();
+          await writable.write(rawMarkdown);
+          await writable.close();
+          showToast('✅ 成功将当前看板全部状态 100% 写入保存至本地 ' + fileHandle.name + '！');
+        } catch (err) {
+          showToast('⚠️ 写入本地文件失败: ' + err.message);
+        }
+        return;
+      }
+
+      // 4. 未关联本地文件 -> 引导用户选择并保存
+      const willLink = confirm(
+        '当前尚未关联本地文件（如 ' + SOURCE_FILE_NAME + '）！\n\n' +
+        '是否立即选择本地文件以将当前看板状态写入保存？'
+      );
+      if (willLink) {
+        const linked = await linkLocalFile(false);
+        if (linked && fileHandle) {
+          try {
+            const writable = await fileHandle.createWritable();
+            await writable.write(rawMarkdown);
+            await writable.close();
+            showToast('✅ 成功将看板状态写入保存至本地 ' + fileHandle.name + '！');
+          } catch (e) {
+            showToast('⚠️ 写入失败: ' + e.message);
+          }
+        }
+      }
+    }
+
+    // ==========================================
+    // 8. 核心勾选逻辑与防脱节拦截
+    // ==========================================
+    async function toggleUAT(id, isChecked) {
+      const target = items.find(i => i.id === id);
+      if (!target) return;
+
+      // 场景 A: 存在上次记忆的句柄但需要用户手势授权 (prompt)
+      // 用户点击 Checkbox 本身就是合法的 User Gesture，立即借力唤起授权！
+      if (!fileHandle && pendingHandle) {
+        const restored = await reconnectPendingHandle();
+        if (!restored) {
+          // 授权失败或用户取消，记录为离线变更
+          pendingOfflineChanges[id] = isChecked;
+          target.passed = isChecked;
+          render();
+          return;
+        }
+      }
+
+      // 场景 B: 完全未关联本地文件且非服务模式 -> 强拦截告警弹窗防脱节
+      if (!fileHandle && !IS_SERVE_MODE) {
+        pendingOfflineChanges[id] = isChecked;
+        target.passed = isChecked;
+        render();
+
+        const willLink = confirm(
+          '⚠️ 【防脱节重要提示】\n\n' +
+          '当前网页尚未关联本地文件（如 ' + SOURCE_FILE_NAME + '）！\n' +
+          '您刚才的勾选仅保存在浏览器临时缓存中，【不会自动写回磁盘文件】！\n' +
+          '如果直接关闭页面或在代码中运行测试，状态将出现不同步。\n\n' +
+          '是否立即选择本地 ' + SOURCE_FILE_NAME + ' 建立自动保存关联？'
+        );
+
+        if (willLink) {
+          await linkLocalFile(false);
+        } else {
+          showToast('⚠️ 状态仅暂存浏览器，请务必关联本地文件以防状态丢失');
+        }
+        return;
+      }
+
+      // 场景 C: 正常已连接状态
+      target.passed = isChecked;
+
+      // 更新内存中的 rawMarkdown
+      if (target.rawHeaderLine) {
+        const replacement = isChecked
+          ? target.rawHeaderLine.replace(/-\s*\[\s*\]/, '- [x]')
+          : target.rawHeaderLine.replace(/-\s*\[[xX]\]/, '- [ ]');
+        rawMarkdown = rawMarkdown.replace(target.rawHeaderLine, replacement);
+        target.rawHeaderLine = replacement;
+      }
+
+      // 持久化回写
+      if (IS_SERVE_MODE) {
+        try {
+          const res = await fetch('/api/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ markdown: rawMarkdown, uatId: id, passed: isChecked })
+          });
+          if (res.ok) {
+            showToast(`✅ 已更新 [${id}] 并已自动同步至本地 ${SOURCE_FILE_NAME}！`);
+          } else {
+            showToast(`⚠️ 本地服务写入失败: ${res.statusText}`);
+          }
+        } catch (e) {
+          showToast(`⚠️ 本地服务连接失败: ${e.message}`);
+        }
+      } else if (fileHandle) {
+        try {
+          const writable = await fileHandle.createWritable();
+          await writable.write(rawMarkdown);
+          await writable.close();
+          showToast(`✅ 已更新 [${id}] 并已自动保存至本地 ${escapeHtml(fileHandle.name)}！`);
+        } catch (err) {
+          showToast(`⚠️ 保存至本地文件失败: ${err.message}`);
+        }
+      }
+
+      render();
+    }
+
+    // ==========================================
+    // 7. 渲染函数与辅助操作
+    // ==========================================
+    function render() {
+      const listEl = document.getElementById('uat-list');
+      listEl.innerHTML = '';
+
+      let passedCount = 0;
+      items.forEach((item) => {
+        if (item.passed) passedCount++;
+
+        const isVisible = activeFilter === 'all' || (activeFilter === 'passed' && item.passed) || (activeFilter === 'pending' && !item.passed);
+        if (!isVisible) return;
+
+        const card = document.createElement('div');
+        card.className = 'uat-card' + (item.passed ? ' passed' : '');
+        card.innerHTML = `
+          <div class="uat-card-header">
+            <div class="checkbox-wrapper">
+              <input type="checkbox" class="uat-checkbox" ${item.passed ? 'checked' : ''} onchange="toggleUAT('${item.id}', this.checked)">
+            </div>
+            <div class="uat-title-area">
+              <div class="uat-meta-row">
+                <span class="tag-id">[${escapeHtml(item.id)}]</span>
+                ${item.trace ? `<span class="tag-trace">📌 溯源: ${escapeHtml(item.trace)}</span>` : ''}
+                <span class="status-badge ${item.passed ? 'done' : 'pending'}">${item.passed ? '已通过 ✅' : '待验收 ⏳'}</span>
+              </div>
+              <div class="uat-title">${escapeHtml(item.title)}</div>
+            </div>
+          </div>
+
+          <div class="uat-details">
+            ${item.preconditions ? `
+              <div class="detail-row">
+                <div class="detail-label">🛠️ 前置数据</div>
+                <div class="detail-content">${escapeHtml(item.preconditions)}</div>
+              </div>` : ''}
+            ${item.steps ? `
+              <div class="detail-row">
+                <div class="detail-label">🪜 操作步骤</div>
+                <div class="detail-content">${escapeHtml(item.steps)}</div>
+              </div>` : ''}
+            ${item.expected ? `
+              <div class="prd-expected-box">
+                <div class="detail-row">
+                  <div class="detail-label">🎯 PRD预期</div>
+                  <div class="detail-content"><strong>${escapeHtml(item.expected)}</strong></div>
+                </div>
+              </div>` : ''}
+          </div>
+
+          <div class="defect-section">
+            <button class="defect-toggle" onclick="toggleDefectBox('defect-${item.id}')">⚠️ 发现缺陷？点击记录反馈</button>
+            <div id="defect-${item.id}" class="defect-panel">
+              <input type="text" class="defect-input" placeholder="输入与 PRD 预期的实际偏差描述..." id="input-${item.id}">
+              <button onclick="copyDefectPrompt('${item.id}')">📋 复制自愈指令发给 AI</button>
+            </div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+
+      // 更新进度条与计数
+      const total = items.length;
+      const percent = total > 0 ? Math.round((passedCount / total) * 100) : 100;
+      document.getElementById('progress-text').innerText = `${passedCount} / ${total} (${percent}%)`;
+      document.getElementById('progress-fill').style.width = percent + '%';
+      document.getElementById('count-all').innerText = total;
+      document.getElementById('count-pending').innerText = total - passedCount;
+      document.getElementById('count-passed').innerText = passedCount;
+
+      // 持久化到 localStorage
+      const stateMap = {};
+      items.forEach(i => stateMap[i.id] = i.passed);
+      localStorage.setItem('sansheng_uat_states', JSON.stringify(stateMap));
+    }
+
+    function parseUATBlocksClient(content) {
+      const lines = (content || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+      const parsedItems = [];
+      let current = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const match = line.match(/^(\s*-\s*\[([ xX])\])\s*`?\[?(UAT-\d+)\]?`?(.*)$/i);
+
+        if (match) {
+          if (current) parsedItems.push(finalizeClientItem(current));
+          current = {
+            rawHeaderLine: line,
+            passed: match[2].toLowerCase() === 'x',
+            id: match[3].toUpperCase(),
+            headerRest: match[4].trim(),
+            detailLines: [],
+          };
+        } else if (current) {
+          if (/^\s*-\s*\[\s*[ xX]?\s*\]/.test(line) || line.trim().startsWith('### ') || line.trim().startsWith('## ')) {
+            parsedItems.push(finalizeClientItem(current));
+            current = null;
+          } else {
+            current.detailLines.push(line);
+          }
+        }
+      }
+      if (current) parsedItems.push(finalizeClientItem(current));
+      return parsedItems;
+    }
+
+    function finalizeClientItem(current) {
+      let title = current.headerRest;
+      let trace = '';
+      const traceMatch = title.match(/\((?:溯源|关联|对应)[:：]?\s*([^)]+)\)/i);
+      if (traceMatch) {
+        trace = traceMatch[1].trim();
+        title = title.replace(traceMatch[0], '').trim();
+      }
+      title = title.replace(/^[【\[](.*?)[】\]]$/, '$1').trim();
+      if (!title) title = '用例 ' + current.id;
+
+      let preconditions = '';
+      let steps = '';
+      let expected = '';
+      current.detailLines.forEach(l => {
+        const trimmed = l.trim().replace(/^[-*]\s*/, '');
+        if (/前置(?:条件)?(?:与数据)?/i.test(trimmed)) {
+          preconditions = trimmed.replace(/^.*?(?:前置(?:条件)?(?:与数据)?)[:：* ]*/i, '').trim();
+        } else if (/操作步骤|步骤/i.test(trimmed)) {
+          steps = trimmed.replace(/^.*?(?:操作步骤|步骤)[:：* ]*/i, '').trim();
+        } else if (/PRD预期(?:对照)?|预期(?:对照|结果)?/i.test(trimmed)) {
+          expected = trimmed.replace(/^.*?(?:PRD预期(?:对照)?|预期(?:对照|结果)?)[:：* ]*/i, '').trim();
+        }
+      });
+
+      return {
+        id: current.id,
+        passed: current.passed,
+        title,
+        trace,
+        preconditions,
+        steps,
+        expected,
+        rawHeaderLine: current.rawHeaderLine
+      };
+    }
+
+    function copyLatestMarkdown() {
+      navigator.clipboard.writeText(rawMarkdown).then(() => {
+        showToast('📋 已将最新包含勾选状态的 Markdown 复制到剪贴板！');
+      }).catch(() => {
+        alert('复制失败，请手动下载文件。');
+      });
+    }
+
+    function downloadMarkdown() {
+      const blob = new Blob([rawMarkdown], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileHandle ? fileHandle.name : SOURCE_FILE_NAME;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('💾 已下载最新文件: ' + a.download);
+    }
+
+    function filterItems(type, btnEl) {
+      activeFilter = type;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+      render();
+    }
+
+    function toggleDefectBox(id) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = el.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function copyDefectPrompt(id) {
+      const input = document.getElementById('input-' + id);
+      const desc = (input && input.value.trim()) || '未提供具体缺陷现象';
+      const prompt = `2 [${id}] 缺陷反馈: ${desc}`;
+      navigator.clipboard.writeText(prompt).then(() => {
+        showToast('📋 已复制自愈指令: "' + prompt + '"，直接发给 AI 即可触发自愈修复！');
+      });
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    init();
+  </script>
+</body>
+</html>

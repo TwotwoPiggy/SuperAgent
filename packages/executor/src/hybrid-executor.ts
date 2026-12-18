@@ -2,7 +2,8 @@
 import { join } from 'node:path'
 import {
   KV, Later, allowedSender, buildWorkerBridgeGuidance, computeCatalogContextInjection,
-  detectEcosystemBridges, enrichWorkspacesWithZhifangsi, evaluateSpeakerAuthority, key, liveTicket, reportRelay,
+  detectEcosystemBridges, enrichWorkspacesWithZhifangsi, evaluateSpeakerAuthority,
+  extractCandidatePathsFromText, key, liveTicket, pruneCustomizationsForExecution, reportRelay,
   resolveCustomizations, resolveWorkspacePath, runningAssignment, ticketStage,
   type AssessmentOutcome, type Assignment, type Effects, type EngineForExecutor, type Execution,
   type Executor, type HealthEntry, type KnowledgeProvider, type Prompts, type Relay, type ResolvedWorkspaceCustomizations, type Settings, type Store, type Ticket, type TicketInput, type Trigger,
@@ -11,6 +12,7 @@ import { AsyncJobManager, type ManagedJob } from './async-jobs.js'
 import { ByomBroker, createByomExecutionBackend, type ByomJobCompletedEvent } from './byom.js'
 import { resolveSpeakerGitCredentials, startScopedGitCredentialRelay } from './credentials.js'
 import { ExternalWriteGuardrail, type AssistedReviewRunner } from './guardrail-service.js'
+import { captureWorkspaceSnapshot } from './fast-tools/index.js'
 import { ExternalMcpHub } from './mcp-client.js'
 import { NativeIdeBridge } from './native-bridge.js'
 import { isStoppedError } from './procwatch.js'
@@ -56,6 +58,7 @@ export interface HybridExecutorHost {
   readonly nativeLeaseTimeoutMs?: number
   readonly knowledge?: KnowledgeProvider
   readonly errorHintLookup?: ErrorHintLookup
+  readonly onTicketTelemetry?: (ticketId: string, sample: { eqTokens: number; turns: number }) => void
 }
 
 export class HybridExecutor implements Executor {
@@ -71,6 +74,7 @@ export class HybridExecutor implements Executor {
   private readonly liveSessions = new Map<string, LiveWorkerSession>()
   private readonly pendingWakeEvents = new Map<string, LiveWorkerEvent[]>()
   private readonly activeDirectories = new Map<string, { directory: string; mode: 'headless' | 'remote-byom'; nodeId?: string }>()
+  private readonly snapshotHashes = new Map<string, string>()
   private readonly claimTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly leaseTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -187,6 +191,9 @@ export class HybridExecutor implements Executor {
       assignment,
       ...(workspaceDir ? { workspaceDir } : {}),
       ...(outcome.runner ? { preferredRunner: outcome.runner } : {}),
+      ...(outcome.focusPaths?.length ? { focusPaths: [...outcome.focusPaths] } : {}),
+      ...(outcome.allowSkills !== undefined ? { allowSkills: [...outcome.allowSkills] } : {}),
+      ...(outcome.allowMcpServers !== undefined ? { allowMcpServers: [...outcome.allowMcpServers] } : {}),
     }
     return { ...ticket, execution }
   }
@@ -291,6 +298,7 @@ export class HybridExecutor implements Executor {
     this.liveSessions.delete(ticket.id)
     this.pendingWakeEvents.delete(ticket.id)
     this.activeDirectories.delete(ticket.id)
+    this.snapshotHashes.delete(ticket.id)
     this.nativeBridge.release(ticket.id)
     this.jobs.killAll(ticket.id)
     if (byomNodeId) {
@@ -316,6 +324,7 @@ export class HybridExecutor implements Executor {
     this.liveSessions.clear()
     this.pendingWakeEvents.clear()
     this.activeDirectories.clear()
+    this.snapshotHashes.clear()
     this.jobs.killAll()
   }
 
@@ -543,13 +552,18 @@ export class HybridExecutor implements Executor {
       this.activeDirectories.set(ticketId, { directory, mode: resolvedMode, nodeId: byomNodeId })
 
       const originTrigger = this.host.store.triggers.get(ticket.origin.triggerId)
-      const customizations = resolveCustomizations({
+      const rawCustomizations = resolveCustomizations({
         workspaceDir: repoBase,
         worktreeDir: directory,
         settings,
         promptConfig: this.host.prompts.current().config,
       })
-      const catalogCtx = this.buildDeduplicatedCatalogFragment(ticket.id, directory, settings, resolvedMode === 'remote-byom', customizations)
+      const customizations = pruneCustomizationsForExecution(rawCustomizations, ticket.execution)
+      const focusPaths = this.computeTicketFocusPaths(ticket, originTrigger)
+      const catalogCtx = this.buildDeduplicatedCatalogFragment(
+        ticket.id, directory, settings, resolvedMode === 'remote-byom', customizations, focusPaths,
+      )
+      const snapshotCtx = await this.buildDeduplicatedSnapshotFragment(ticket.id, directory, backend)
       const promptLines = [
         `Ticket ID: ${ticket.id}`,
         `Assignment ID: ${assignmentId}`,
@@ -557,6 +571,7 @@ export class HybridExecutor implements Executor {
         `Mandate Scope: ${ticket.mandate.scope}`,
         `Workspace Directory: ${directory}`,
         byomNodeId ? `Execution Node (BYOM): ${byomNodeId}` : '',
+        snapshotCtx,
         catalogCtx,
         ticket.execution?.assignment ? `Assignment Notes:\n${ticket.execution.assignment}` : '',
         originTrigger ? `Origin Trigger (${originTrigger.id}) from ${originTrigger.actor.id}:\n${originTrigger.text}` : '',
@@ -648,6 +663,9 @@ export class HybridExecutor implements Executor {
             if (!ids.length) return
             try { engine.inputsRead(ticket.id, ids) } catch { /* ticket may have ended */ }
           },
+          onRunTelemetry: tel => {
+            this.host.onTicketTelemetry?.(ticket.id, { eqTokens: tel.eqTokens, turns: tel.turns })
+          },
         }, executionMode)
       } finally {
         await mcpHub?.close()
@@ -695,16 +713,27 @@ export class HybridExecutor implements Executor {
         return false
       }
 
-      const customizations = resolveCustomizations({
+      const rawCustomizations = resolveCustomizations({
         workspaceDir: repoBase,
         worktreeDir: directory,
         settings,
         promptConfig: this.host.prompts.current().config,
       })
-      const catalogCtx = this.buildDeduplicatedCatalogFragment(ticket.id, directory, settings, isByom, customizations)
+      const customizations = pruneCustomizationsForExecution(rawCustomizations, fresh.execution)
+      const originTrigger = this.host.store.triggers.get(fresh.origin.triggerId)
+      const focusPaths = this.computeTicketFocusPaths(
+        fresh,
+        originTrigger,
+        events.map(e => e.kind === 'ticket-input' ? e.summary : ''),
+      )
+      const catalogCtx = this.buildDeduplicatedCatalogFragment(
+        ticket.id, directory, settings, isByom, customizations, focusPaths,
+      )
+      const snapshotCtx = await this.buildDeduplicatedSnapshotFragment(ticket.id, directory, backend)
       const followUpPrompt = [
         `Resuming active ticket ${ticket.id} (${ticket.title}) to handle newly arrived events.`,
         `Workspace Directory: ${directory}`,
+        snapshotCtx,
         catalogCtx,
         `Inspect the incoming event(s) below and respond or update status via submit_gate_result or superagent_worker_report.`,
       ].filter(Boolean).join('\n\n')
@@ -716,12 +745,29 @@ export class HybridExecutor implements Executor {
     }
   }
 
+  private computeTicketFocusPaths(
+    ticket: Ticket,
+    originTrigger?: Trigger,
+    extraTexts?: ReadonlyArray<string | undefined>,
+  ): string[] {
+    const explicit = ticket.execution?.focusPaths ?? []
+    const extracted = extractCandidatePathsFromText(
+      ticket.title,
+      ticket.mandate.scope,
+      ticket.execution?.assignment,
+      originTrigger?.text,
+      ...(extraTexts ?? []),
+    )
+    return [...new Set([...explicit.map(p => p.trim()).filter(Boolean), ...extracted])]
+  }
+
   private buildDeduplicatedCatalogFragment(
     ticketId: string,
     directory: string,
     settings: Settings,
     isRemoteByom: boolean,
     customizations?: ResolvedWorkspaceCustomizations,
+    focusPaths?: readonly string[],
   ): string {
     const confirmedHash = this.host.store.get(KV.stages.contextHash(ticketId))
     const spillBaseDir = isRemoteByom ? join(this.host.stateDir, 'catalog-cache', ticketId) : directory
@@ -736,6 +782,7 @@ export class HybridExecutor implements Executor {
         instructionRules: customizations.instructionRules,
         skills: customizations.skills,
         mcpServers: customizations.mcpServers,
+        ...(focusPaths?.length ? { focusPaths } : {}),
         role: 'worker' as const,
       } : {}),
       confirmedHash,
@@ -744,6 +791,26 @@ export class HybridExecutor implements Executor {
       this.host.store.set(KV.stages.contextHash(ticketId), res.nextHash)
     }
     return res.promptFragment
+  }
+
+  private async buildDeduplicatedSnapshotFragment(
+    ticketId: string,
+    directory: string,
+    backend?: WorkerExecutionBackend,
+  ): Promise<string> {
+    try {
+      const snap = backend?.workspaceSnapshot
+        ? await backend.workspaceSnapshot()
+        : await captureWorkspaceSnapshot(directory)
+      if (!snap?.text) return ''
+      if (this.snapshotHashes.get(ticketId) === snap.contentHash) {
+        return ''
+      }
+      this.snapshotHashes.set(ticketId, snap.contentHash)
+      return `Workspace Snapshot:\n${snap.text}`
+    } catch {
+      return ''
+    }
   }
 
   private pickHeadlessRunner(settings: Settings): WorkerRunner {

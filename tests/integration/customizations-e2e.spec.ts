@@ -24,11 +24,17 @@ describe('End-to-End Global & Project Customizations (Assessor, Daemon HTTP API,
 
     writeFile(join(wsDir, 'AGENTS.md'), 'Project Alpha strict guidelines.')
     writeFile(join(wsDir, '.superagent', 'skills', 'alpha-check', 'SKILL.md'), '---\nname: alpha-check\ndescription: Alpha checks\n---\n\nRun alpha checks.')
-    writeFile(join(wsDir, '.mcp.json'), JSON.stringify({
-      mcpServers: {
-        alphaTool: { command: 'node', args: ['-e', 'console.log("ok")'] },
-      },
-    }))
+      writeFile(join(wsDir, '.mcp.json'), JSON.stringify({
+        mcpServers: {
+          alphaTool: { command: 'node', args: ['-e', 'console.log("ok")'] },
+          extraTool: { command: 'node', args: ['-e', 'console.log("extra")'] },
+        },
+      }))
+      writeFile(join(wsDir, '.agents', 'hooks.json'), JSON.stringify({
+        'alpha-lint-hook': {
+          PostToolUse: [{ matcher: 'write_file', hooks: [{ type: 'command', command: 'echo ok' }] }],
+        },
+      }))
     writeFile(join(wsDir, '.superagent', 'policy.json'), JSON.stringify({
       rules: [
         {
@@ -116,10 +122,55 @@ describe('End-to-End Global & Project Customizations (Assessor, Daemon HTTP API,
         instructionRules: Array<{ id: string }>
         skills: Array<{ name: string }>
         mcpServers: Array<{ name: string }>
+        hooks: Array<{ id: string }>
       }
       expect(custJson.instructionRules.some(r => r.id === 'project-agents')).toBe(true)
       expect(custJson.skills.some(sk => sk.name === 'alpha-check')).toBe(true)
       expect(custJson.mcpServers.some(m => m.name === 'alphaTool')).toBe(true)
+      expect(custJson.hooks.some(h => h.id === 'alpha-lint-hook')).toBe(true)
+
+      // Verify superagent_route mandate-scoped pruning (focus_paths + allow_skills + allow_mcp)
+      const s2 = runtime.store.settings()
+      runtime.store.saveSettings({
+        ...s2,
+        sources: {
+          ...s2.sources,
+          'ide-chat': { enabled: true, config: {} },
+        },
+        executor: { ...s2.executor, mode: 'native' },
+        policy: {
+          ...s2.policy,
+          sources: {
+            ...s2.policy.sources,
+            'ide-chat': { allowed: [{ id: 'alice', name: 'Alice' }], admission: {} },
+          },
+        },
+      })
+      const intakeRes = await runtime.rpc('intake', {
+        harness: 'antigravity',
+        conversation_id: 'conv-prune-1',
+        actor_id: 'alice',
+        text: 'Fix packages/ui/Button.tsx styling',
+        workspace: wsDir,
+      }) as { trigger: { trigger_id: string } }
+      const routeRes = await runtime.rpc('route', {
+        decisions: [{
+          kind: 'accept',
+          trigger_id: intakeRes.trigger.trigger_id,
+          title: 'Fix Button styling',
+          runner_mode: 'native-ide',
+          harness: 'antigravity',
+          workspace: wsDir,
+          focus_paths: ['packages/ui/Button.tsx'],
+          allow_skills: [],
+          allow_mcp: ['alphaTool'],
+        }],
+      }) as { results: Array<{ ticket?: { ticket_id: string } }> }
+      const routedTicketId = routeRes.results[0]?.ticket?.ticket_id
+      expect(routedTicketId).toBeTruthy()
+      const ticketScopedCust = runtime.inspectCustomizations(undefined, routedTicketId)
+      expect(ticketScopedCust.skills).toEqual([])
+      expect(ticketScopedCust.mcpServers.map(m => m.name)).toEqual(['alphaTool'])
 
       const settingsRes = await fetch(`${http.url}/api/settings`, { headers })
       const settingsData = await settingsRes.json() as { revisions: Record<string, number> }
@@ -167,9 +218,10 @@ describe('End-to-End Global & Project Customizations (Assessor, Daemon HTTP API,
       } finally {
         process.stdout.write = origWrite
       }
-      const cliParsed = JSON.parse(cliOut) as { skills: Array<{ name: string }>; mcpServers: Array<{ name: string }> }
+      const cliParsed = JSON.parse(cliOut) as { skills: Array<{ name: string }>; mcpServers: Array<{ name: string }>; hooks: Array<{ id: string }> }
       expect(cliParsed.skills.some(sk => sk.name === 'alpha-check')).toBe(true)
       expect(cliParsed.mcpServers.some(m => m.name === 'alphaTool')).toBe(true)
+      expect(cliParsed.hooks.some(h => h.id === 'alpha-lint-hook')).toBe(true)
     } finally {
       await http.close()
       await runtime.stop()

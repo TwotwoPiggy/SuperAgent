@@ -4,7 +4,8 @@ import { EventEmitter } from 'node:events'
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  collectHostEnvSecrets, redactText, scrubChildEnvironment,
+  collectHostEnvSecrets, normalizeTerminalOutput, redactText, scrubChildEnvironment,
+  sliceUtf8Bytes, sliceUtf8BytesTail, truncateHeadTailWithByteNotice,
   type JobLogProvider, type JobLogSnapshot,
 } from '@superagent/core'
 import {
@@ -70,6 +71,28 @@ export interface AsyncJobManagerDefaults {
   allowEnvKeys?: readonly string[]
 }
 
+function safeSliceHeadChars(text: string, maxChars: number): string {
+  if (maxChars <= 0) return ''
+  if (text.length <= maxChars) return text
+  let end = maxChars
+  const lastCode = text.charCodeAt(end - 1)
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    end = Math.max(0, end - 1)
+  }
+  return sliceUtf8Bytes(text.slice(0, end), Buffer.byteLength(text.slice(0, end), 'utf8'))
+}
+
+function safeSliceTailChars(text: string, maxChars: number): string {
+  if (maxChars <= 0) return ''
+  if (text.length <= maxChars) return text
+  let start = text.length - maxChars
+  const firstCode = text.charCodeAt(start)
+  if (firstCode >= 0xdc00 && firstCode <= 0xdfff && start + 1 < text.length) {
+    start += 1
+  }
+  return sliceUtf8BytesTail(text.slice(start), Buffer.byteLength(text.slice(start), 'utf8'))
+}
+
 export function truncateInlineOutput(
   text: string,
   maxChars: number,
@@ -78,14 +101,16 @@ export function truncateInlineOutput(
   headHint?: string,
   reportedTotalChars?: number,
 ): { text: string; truncated: boolean; totalChars: number } {
-  const totalChars = Math.max(text.length, reportedTotalChars ?? text.length)
+  const cleanText = normalizeTerminalOutput(text)
+  const cleanHeadHint = headHint ? normalizeTerminalOutput(headHint) : undefined
+  const totalChars = Math.max(cleanText.length, reportedTotalChars ?? cleanText.length)
   if (maxChars <= 0 || totalChars <= maxChars) {
-    return { text, truncated: false, totalChars }
+    return { text: cleanText, truncated: false, totalChars }
   }
   const headLen = Math.min(INLINE_HEAD_CHARS, Math.floor(maxChars * 0.25))
   const tailLen = Math.max(0, maxChars - headLen)
-  const head = (headHint && headHint.length >= headLen ? headHint : text).slice(0, headLen)
-  const tail = tailLen > 0 ? text.slice(Math.max(0, text.length - tailLen)) : ''
+  const head = safeSliceHeadChars(cleanHeadHint && cleanHeadHint.length >= headLen ? cleanHeadHint : cleanText, headLen)
+  const tail = tailLen > 0 ? safeSliceTailChars(cleanText, tailLen) : ''
   const omitted = Math.max(1, totalChars - head.length - tail.length)
   const marker = `\n... [${stream} truncated ${omitted} of ${totalChars} chars; recall full log via superagent_read("job/${jobId}") or job_output(job_id="${jobId}", offset=0, limit=${DEFAULT_LOG_PAGE_CHARS})] ...\n`
   return {
@@ -182,10 +207,10 @@ export class AsyncJobManager extends EventEmitter implements JobLogProvider {
       const s = redact(raw)
       stdoutTotalChars += s.length
       if (stdoutHead.length < INLINE_HEAD_CHARS) {
-        stdoutHead += s.slice(0, INLINE_HEAD_CHARS - stdoutHead.length)
+        stdoutHead += safeSliceHeadChars(s, INLINE_HEAD_CHARS - stdoutHead.length)
       }
       stdoutRaw += s
-      if (stdoutRaw.length > 65_536) stdoutRaw = stdoutRaw.slice(-65_536)
+      if (Buffer.byteLength(stdoutRaw, 'utf8') > 65_536) stdoutRaw = sliceUtf8BytesTail(stdoutRaw, 65_536)
     })
 
     child.stderr?.on('data', chunk => {
@@ -196,10 +221,10 @@ export class AsyncJobManager extends EventEmitter implements JobLogProvider {
       const s = redact(raw)
       stderrTotalChars += s.length
       if (stderrHead.length < INLINE_HEAD_CHARS) {
-        stderrHead += s.slice(0, INLINE_HEAD_CHARS - stderrHead.length)
+        stderrHead += safeSliceHeadChars(s, INLINE_HEAD_CHARS - stderrHead.length)
       }
       stderrRaw += s
-      if (stderrRaw.length > 65_536) stderrRaw = stderrRaw.slice(-65_536)
+      if (Buffer.byteLength(stderrRaw, 'utf8') > 65_536) stderrRaw = sliceUtf8BytesTail(stderrRaw, 65_536)
     })
 
     const triggerWatchdogStop = (reason: StopReason, limitMs: number) => {
@@ -392,13 +417,14 @@ export class AsyncJobManager extends EventEmitter implements JobLogProvider {
     const buf = this.buffers.get(jobId)
     if (buf) {
       const folded = buf.tail(lines)
-      if (folded) return folded
+      if (folded) return truncateHeadTailWithByteNotice(normalizeTerminalOutput(folded), 8192).text
     }
     const job = this.jobs.get(jobId)
     if (!job || !existsSync(job.logFile)) return ''
     try {
-      const text = readFileSync(job.logFile, 'utf8')
-      return text.replace(/\r\n/g, '\n').split('\n').slice(-lines).join('\n').trim()
+      const text = normalizeTerminalOutput(readFileSync(job.logFile, 'utf8'))
+      const sliced = text.split('\n').slice(-lines).join('\n').trim()
+      return truncateHeadTailWithByteNotice(sliced, 8192).text
     } catch {
       return ''
     }

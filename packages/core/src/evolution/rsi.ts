@@ -269,16 +269,83 @@ export function staticCheckCandidate(
   return { ok: true }
 }
 
+export interface PromptCanaryStats {
+  baselineTickets: number
+  baselineCompleted: number
+  baselineFailed: number
+  candidateTickets: number
+  candidateCompleted: number
+  candidateFailed: number
+  baselineEqTokens: number
+  baselineTurns: number
+  baselineCostSamples: number
+  candidateEqTokens: number
+  candidateTurns: number
+  candidateCostSamples: number
+}
+
 export interface PromptCanaryState {
   baselineRevision: number
   candidateRevision: number
   trafficPercent: number
   createdAt: string
-  stats: {
-    baselineTickets: number
-    baselineCompleted: number
-    candidateTickets: number
-    candidateCompleted: number
+  stats: PromptCanaryStats
+}
+
+export type CanaryRecommendation = 'none' | 'insufficient_data' | 'promote' | 'rollback' | 'hold'
+
+export interface CanaryGroupMetrics {
+  tickets: number
+  completed: number
+  failed: number
+  terminalSamples: number
+  completionRate: number
+  costSamples: number
+  avgEqTokens: number
+  avgTurns: number
+}
+
+export interface CanaryEvaluation {
+  active: boolean
+  recommendation: CanaryRecommendation
+  reason: string
+  baseline: CanaryGroupMetrics
+  candidate: CanaryGroupMetrics
+}
+
+function emptyCanaryGroupMetrics(): CanaryGroupMetrics {
+  return {
+    tickets: 0,
+    completed: 0,
+    failed: 0,
+    terminalSamples: 0,
+    completionRate: 0,
+    costSamples: 0,
+    avgEqTokens: 0,
+    avgTurns: 0,
+  }
+}
+
+function asNonNegNum(val: unknown): number {
+  return typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : 0
+}
+
+// @biz BIZ-20261208-01 [RULE-03]: 旧版 SQLite 金丝雀记录缺省成本字段自动补 0，保持 100% 向后兼容
+function normalizeCanaryStats(raw: unknown): PromptCanaryStats {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return {
+    baselineTickets: asNonNegNum(s.baselineTickets),
+    baselineCompleted: asNonNegNum(s.baselineCompleted),
+    baselineFailed: asNonNegNum(s.baselineFailed),
+    candidateTickets: asNonNegNum(s.candidateTickets),
+    candidateCompleted: asNonNegNum(s.candidateCompleted),
+    candidateFailed: asNonNegNum(s.candidateFailed),
+    baselineEqTokens: asNonNegNum(s.baselineEqTokens),
+    baselineTurns: asNonNegNum(s.baselineTurns),
+    baselineCostSamples: asNonNegNum(s.baselineCostSamples),
+    candidateEqTokens: asNonNegNum(s.candidateEqTokens),
+    candidateTurns: asNonNegNum(s.candidateTurns),
+    candidateCostSamples: asNonNegNum(s.candidateCostSamples),
   }
 }
 
@@ -292,7 +359,28 @@ export class PromptCanaryManager {
   ) {}
 
   getCanary(): PromptCanaryState | undefined {
-    return this.store.get(KV.evolution.canary) as unknown as PromptCanaryState | undefined
+    const raw = this.store.get(KV.evolution.canary) as unknown as Partial<PromptCanaryState> | undefined
+    if (!raw || typeof raw !== 'object') return undefined
+    return {
+      baselineRevision: Number(raw.baselineRevision ?? 0),
+      candidateRevision: Number(raw.candidateRevision ?? 0),
+      trafficPercent: Number(raw.trafficPercent ?? 50),
+      createdAt: String(raw.createdAt ?? ''),
+      stats: normalizeCanaryStats(raw.stats),
+    }
+  }
+
+  /** Deterministically returns `'baseline' | 'candidate'` for a Ticket under the active canary, or `undefined` when inactive. */
+  assignVariant(ticketId: string): 'baseline' | 'candidate' | undefined {
+    const canary = this.getCanary()
+    if (!canary) return undefined
+    const pinnedRev = this.store.get(KV.evolution.ticketPin(ticketId))
+    if (typeof pinnedRev === 'number') {
+      if (pinnedRev === canary.candidateRevision) return 'candidate'
+      if (pinnedRev === canary.baselineRevision) return 'baseline'
+    }
+    const bucket = createHash('sha256').update(ticketId, 'utf8').digest()[0]! % 100
+    return bucket < canary.trafficPercent ? 'candidate' : 'baseline'
   }
 
   /** Creates a new immutable candidate prompt revision (passing StaticCheck) and starts canary greyscale routing. */
@@ -315,12 +403,7 @@ export class PromptCanaryManager {
       candidateRevision: saved.revision,
       trafficPercent: Math.min(100, Math.max(1, Math.round(trafficPercent))),
       createdAt: new Date().toISOString(),
-      stats: {
-        baselineTickets: 0,
-        baselineCompleted: 0,
-        candidateTickets: 0,
-        candidateCompleted: 0,
-      },
+      stats: normalizeCanaryStats(undefined),
     }
     this.store.set(KV.evolution.canary, state as unknown as Record<string, unknown>)
     return state
@@ -339,8 +422,8 @@ export class PromptCanaryManager {
       return this.prompts.current().config
     }
 
-    const bucket = createHash('sha256').update(ticketId, 'utf8').digest()[0]! % 100
-    const useCandidate = bucket < canary.trafficPercent
+    const variant = this.assignVariant(ticketId)!
+    const useCandidate = variant === 'candidate'
     const chosenRev = useCandidate ? canary.candidateRevision : canary.baselineRevision
     this.store.set(KV.evolution.ticketPin(ticketId), chosenRev)
 
@@ -355,9 +438,121 @@ export class PromptCanaryManager {
     const canary = this.getCanary()
     const pinned = this.store.get(KV.evolution.ticketPin(ticketId))
     if (!canary || typeof pinned !== 'number') return
-    if (pinned === canary.candidateRevision && completed) canary.stats.candidateCompleted++
-    if (pinned === canary.baselineRevision && completed) canary.stats.baselineCompleted++
+    if (pinned === canary.candidateRevision) {
+      if (completed) canary.stats.candidateCompleted++
+      else canary.stats.candidateFailed++
+    } else if (pinned === canary.baselineRevision) {
+      if (completed) canary.stats.baselineCompleted++
+      else canary.stats.baselineFailed++
+    }
     this.store.set(KV.evolution.canary, canary as unknown as Record<string, unknown>)
+  }
+
+  /** Accumulates positive equivalent-token and turn telemetry into the Ticket's canary arm. */
+  recordTicketTelemetry(ticketId: string, sample: { eqTokens: number; turns: number }): void {
+    const canary = this.getCanary()
+    if (!canary) return
+    const variant = this.assignVariant(ticketId)
+    if (!variant) return
+
+    const eq = Number.isFinite(sample.eqTokens) && sample.eqTokens > 0 ? sample.eqTokens : 0
+    const turns = Number.isFinite(sample.turns) && sample.turns > 0 ? sample.turns : 0
+    if (eq <= 0 && turns <= 0) return
+
+    if (variant === 'candidate') {
+      canary.stats.candidateEqTokens += eq
+      canary.stats.candidateTurns += turns
+      canary.stats.candidateCostSamples += 1
+    } else {
+      canary.stats.baselineEqTokens += eq
+      canary.stats.baselineTurns += turns
+      canary.stats.baselineCostSamples += 1
+    }
+    this.store.set(KV.evolution.canary, canary as unknown as Record<string, unknown>)
+  }
+
+  /** Evaluates active canary completion rate and equivalent-token cost to recommend promote/rollback/hold. */
+  evaluateCanary(minSamples = 3): CanaryEvaluation {
+    const canary = this.getCanary()
+    if (!canary) {
+      return {
+        active: false,
+        recommendation: 'none',
+        reason: 'No active prompt canary',
+        baseline: emptyCanaryGroupMetrics(),
+        candidate: emptyCanaryGroupMetrics(),
+      }
+    }
+
+    const s = canary.stats
+    const baseTerminal = s.baselineCompleted + s.baselineFailed
+    const candTerminal = s.candidateCompleted + s.candidateFailed
+    const baseline: CanaryGroupMetrics = {
+      tickets: s.baselineTickets,
+      completed: s.baselineCompleted,
+      failed: s.baselineFailed,
+      terminalSamples: baseTerminal,
+      completionRate: baseTerminal > 0 ? s.baselineCompleted / baseTerminal : 0,
+      costSamples: s.baselineCostSamples,
+      avgEqTokens: s.baselineCostSamples > 0 ? s.baselineEqTokens / s.baselineCostSamples : 0,
+      avgTurns: s.baselineCostSamples > 0 ? s.baselineTurns / s.baselineCostSamples : 0,
+    }
+    const candidate: CanaryGroupMetrics = {
+      tickets: s.candidateTickets,
+      completed: s.candidateCompleted,
+      failed: s.candidateFailed,
+      terminalSamples: candTerminal,
+      completionRate: candTerminal > 0 ? s.candidateCompleted / candTerminal : 0,
+      costSamples: s.candidateCostSamples,
+      avgEqTokens: s.candidateCostSamples > 0 ? s.candidateEqTokens / s.candidateCostSamples : 0,
+      avgTurns: s.candidateCostSamples > 0 ? s.candidateTurns / s.candidateCostSamples : 0,
+    }
+
+    if (baseline.terminalSamples < minSamples || candidate.terminalSamples < minSamples) {
+      return {
+        active: true,
+        recommendation: 'insufficient_data',
+        reason: `Waiting for at least ${minSamples} terminal outcomes per group (baseline=${baseline.terminalSamples}, candidate=${candidate.terminalSamples})`,
+        baseline,
+        candidate,
+      }
+    }
+
+    if (candidate.completionRate < baseline.completionRate - 0.05) {
+      return {
+        active: true,
+        recommendation: 'rollback',
+        reason: `Candidate completion rate (${(candidate.completionRate * 100).toFixed(1)}%) dropped >5% below baseline (${(baseline.completionRate * 100).toFixed(1)}%)`,
+        baseline,
+        candidate,
+      }
+    }
+
+    const bothHaveCost = baseline.costSamples > 0 && candidate.costSamples > 0
+    const canPromote = bothHaveCost
+      ? candidate.completionRate >= baseline.completionRate && candidate.avgEqTokens <= baseline.avgEqTokens * 1.02
+      : candidate.completionRate > baseline.completionRate
+    if (canPromote) {
+      return {
+        active: true,
+        recommendation: 'promote',
+        reason: bothHaveCost
+          ? `Candidate maintained completion (${(candidate.completionRate * 100).toFixed(1)}% vs ${(baseline.completionRate * 100).toFixed(1)}%) within 2% cost budget (${candidate.avgEqTokens.toFixed(1)} vs ${baseline.avgEqTokens.toFixed(1)} eqTokens)`
+          : `Candidate outperformed baseline completion rate (${(candidate.completionRate * 100).toFixed(1)}% vs ${(baseline.completionRate * 100).toFixed(1)}%)`,
+        baseline,
+        candidate,
+      }
+    }
+
+    return {
+      active: true,
+      recommendation: 'hold',
+      reason: bothHaveCost && candidate.avgEqTokens > baseline.avgEqTokens * 1.02
+        ? `Candidate avg eqTokens (${candidate.avgEqTokens.toFixed(1)}) exceeded baseline (${baseline.avgEqTokens.toFixed(1)}) by >2%`
+        : `Candidate (${(candidate.completionRate * 100).toFixed(1)}%) has not clearly outperformed baseline (${(baseline.completionRate * 100).toFixed(1)}%) yet`,
+      baseline,
+      candidate,
+    }
   }
 
   /** Promotes candidate to 100% traffic and ends canary split. */
